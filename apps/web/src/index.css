@@ -700,6 +700,18 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* Stage-channel art needs a mask and pseudo-element gradient, so keep the
    behavior composable without tying it to the global components layer. */
+@utility desk-night {
+  --desk-sky: #0c182b;
+  --desk-mid: #152d41;
+  --desk-haze: #355963;
+  --desk-surf: #8ca7a0;
+  --desk-glow: #ab7e69;
+  --desk-star: #deebed;
+  --desk-far: #192b37;
+  --desk-reef: #101d29;
+  --desk-ocean: #1b3542;
+}
+
 @utility sidebar-stage-backdrop {
   --stage-fade: var(--sidebar-stage-fade, var(--app-chrome-background));
   mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 92%);

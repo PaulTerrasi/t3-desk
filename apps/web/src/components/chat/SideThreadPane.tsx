@@ -343,10 +343,10 @@ export default function SideThreadPane(props: {
     <div
       data-side-chat-pane={threadId}
       data-testid="side-thread-pane"
-      className="flex h-full min-h-0 flex-col"
+      className="group/side-pane flex h-full min-h-0 flex-col"
     >
       {isSideChat ? (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3 group-has-[[data-side-review]]/side-pane:hidden">
           <h2 className="min-w-0 flex-1 truncate text-xs font-medium" dir={textDirection(title)}>
             {title}
           </h2>

@@ -1,4 +1,11 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import { deskHomeEnabled } from "../workstreams/deskSuggestions";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  HouseIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -18,7 +25,6 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { T3Wordmark } from "../T3Wordmark";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -35,9 +41,8 @@ import {
   SidebarTrigger,
   useSidebarMobile,
 } from "../ui/sidebar";
-import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { readIssueListPreferences } from "../issue/issueListPreferences";
-import { IssueGlyph } from "../issue/issuePresentation";
+import { boardSearch } from "../board/BoardFilter";
+import { AllowanceStrip } from "../workstreams/AllowanceStrip";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -197,16 +202,17 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+    <span className="inline-flex min-w-0 flex-col items-start justify-center">
+      <span className="text-sm leading-4 font-semibold tracking-tight">
+        <T>T3 Code</T>
+      </span>
       <span
         className={cn(
-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-          onBackdrop ? "text-white/70" : "text-muted-foreground",
+          "truncate text-2xs leading-3 font-medium",
+          onBackdrop ? "text-white/80" : "text-secondary-label",
         )}
       >
-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-        {"Code"}
+        <T>Unofficial Fork</T>
       </span>
     </span>
   );
@@ -257,12 +263,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({
       to: "/pull-requests",
-      search: readPullRequestListPreferences(),
+      search: boardSearch,
     });
-  };
-  const handleIssuesClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/issues", search: readIssueListPreferences() });
   };
   const handleSettingsClick = () => {
     closeMobileSidebar();
@@ -273,7 +275,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     if (isMobile) {
       setOpenMobile(false);
     }
-    void navigate({ to: "/usage" });
+    void navigate({ to: "/usage", search: deskHomeEnabled() ? { view: "limits" } : {} });
   };
 
   const handleBackClick = () => {
@@ -295,6 +297,27 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
+          {!isMobile ? (
+            <SidebarUtilityItem
+              icon={<HouseIcon />}
+              label={gt`Home`}
+              onClick={() => void navigate({ to: deskHomeEnabled() ? "/" : "/home" })}
+            />
+          ) : null}
+          {!hiddenEntries.includes("usage") ? (
+            <SidebarUtilityItem
+              icon={<ChartNoAxesColumnIcon />}
+              label={isMobile || deskHomeEnabled() ? gt`Usage` : gt`Token tracker`}
+              onClick={handleUsageClick}
+            />
+          ) : null}
+          {(pullRequestsSupported || issuesSupported) && !hiddenEntries.includes("pullRequests") ? (
+            <SidebarUtilityItem
+              icon={<PullRequestGlyph.pullRequest />}
+              label={gt`PRs & tickets`}
+              onClick={handlePullRequestsClick}
+            />
+          ) : null}
           <SidebarUtilityItem
             icon={
               <>
@@ -310,27 +333,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Settings`}
             onClick={handleSettingsClick}
           />
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
-          ) : null}
         </>
       )}
       <SidebarThreadUndoNotice />
@@ -352,6 +354,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
+      <AllowanceStrip />
       <div className={cn(isElectron && "drag-region")}>
         <SidebarUtilityMenu />
       </div>

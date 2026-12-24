@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { IssuesPage } from "../components/issue/IssuesPage";
+import { ticketSearch } from "../components/board/BoardFilter";
 import { issuesSearchFromUrl } from "../components/issue/issuesSearch.logic";
 
 export const Route = createFileRoute("/_chat/issues")({
   validateSearch: issuesSearchFromUrl,
-  component: IssuesPage,
+  beforeLoad: ({search}) => { throw redirect({to:"/pull-requests", search:ticketSearch(issuesSearchFromUrl(search)), replace:true}); },
 });

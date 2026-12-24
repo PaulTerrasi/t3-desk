@@ -147,6 +147,77 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
   };
 });
 
+function deskCatalog() {
+  const cleanup = new DisposableStack();
+  const meta = document.createElement("meta");
+  meta.name = "desk-home";
+  document.head.appendChild(meta);
+  cleanup.defer(() => meta.remove());
+  const fetch = globalThis.fetch.bind(globalThis);
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation((input, options) => {
+    if (input !== "/desk-home.json") return fetch(input, options);
+    return Promise.resolve(
+      Response.json({
+        version: 1,
+        skills: [],
+        pages: [],
+        ideas: [
+          {
+            id: "dates",
+            title: "Plan the planting dates",
+            group: "Garden",
+            source: "Wait until after the last frost.",
+          },
+        ],
+      }),
+    );
+  });
+  cleanup.defer(() => spy.mockRestore());
+  return cleanup;
+}
+
+it("keeps local Home notes separate and restores them on a refused launch", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _catalog = deskCatalog();
+  const draftId = DraftId.make("draft-garden-ideas");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-garden-ideas"),
+      envMode: "local",
+      workspaceExplicit: true,
+    });
+  using launch = holdRpc(
+    ORCHESTRATION_V2_WS_METHODS.launchThread,
+    Effect.fail(new LaunchRefused()),
+  );
+  await using _app = await openApp(`/draft/${draftId}`);
+  const editor = page.getByTestId("composer-editor");
+  const add = page.getByRole("button", { name: "Add as context: Plan the planting dates" });
+  const remove = page.getByRole("button", { name: "Remove Plan the planting dates", exact: true });
+  await expect.element(add).toBeVisible();
+  await add.click();
+  await expect.element(remove).toBeVisible();
+  await remove.click();
+  await expect.element(add).toBeVisible();
+  await add.click();
+  await userEvent.click(editor);
+  await insertText("Which week?");
+  await expect.element(editor).toHaveTextContent("Which week?");
+  expect(editor.element().textContent).not.toContain("frost");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
+  const input = JSON.stringify(launch.calls[0]);
+  expect(input).toContain("Which week?");
+  expect(input.match(/Wait until after the last frost\./g)).toHaveLength(1);
+  launch.release();
+  await expect.element(editor).toHaveTextContent("Which week?");
+  await expect.element(remove).toBeVisible();
+  expect(editor.element().textContent).not.toContain("frost");
+  await remove.click();
+  await expect.element(add).toBeVisible();
+});
+
 it("a new draft does not load its reserved thread before the server lists it", async () => {
   using _environment = installFakeEnvironment([]);
   using fetchSpy = vi.spyOn(globalThis, "fetch");

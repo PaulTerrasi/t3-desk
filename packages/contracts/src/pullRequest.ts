@@ -370,6 +370,11 @@ export const PullRequestVisibility = Schema.Literals(["public", "private"]);
 export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 
 export const PullRequestListEntry = Schema.Struct({
+  milestone: Schema.optional(TrimmedNonEmptyString),
+  tickets: Schema.optional(Schema.Array(Schema.Struct({
+    repository: TrimmedNonEmptyString, number: PositiveInt, title: TrimmedNonEmptyString,
+    milestone: Schema.optional(TrimmedNonEmptyString),
+  }))),
   stack: Schema.optional(PullRequestStackMembership),
   /**
    * The login this row was read as, which is what "authored" compares its author with. Absent

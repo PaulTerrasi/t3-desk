@@ -1,3 +1,5 @@
+import { deskHomeEnabled } from "./workstreams/deskSuggestions";
+import { DeskHome, IdeaContext } from "./workstreams/DeskHome";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -275,6 +277,9 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
+import { ReviewMessage } from "./workstreams/ReviewMessage";
+import { useReviewSession } from "./workstreams/reviewSession";
+import { ReviewStrip } from "./workstreams/ReviewStrip";
 import { isInSideChatPane, type SideChatParentPanel } from "~/lib/sideChatPane";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
@@ -435,6 +440,7 @@ import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullReq
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
+import { CirclePauseIcon } from "lucide-react";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
@@ -1319,11 +1325,26 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelState = poppedOut
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const activeRightPanelSurface = rightPanelState.isOpen
     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
       null)
     : null;
+  const review = useReviewSession(({ session }) =>
+    session &&
+    !poppedOut &&
+    activeThreadKey === (embedded ? session.sideKey : scopedThreadKey(session.target))
+      ? session
+      : null,
+  );
+  const reviewingSideChat =
+    !embedded &&
+    !!review?.sideKey &&
+    activeRightPanelSurface?.kind === "thread" &&
+    scopedThreadKey(
+      scopeThreadRef(review.target.environmentId, activeRightPanelSurface.threadId),
+    ) === review.sideKey;
+  const shouldUsePlanSidebarSheet =
+    !reviewingSideChat && prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const diffOpen = activeRightPanelSurface?.kind === "diff";
   const activePreviewMiniPlayer = usePreviewMiniPlayerStore((state) =>
     selectThreadPreviewMiniPlayer(state.byThreadKey, activeThreadRef),
@@ -1368,7 +1389,7 @@ export default function ChatView(props: ChatViewProps) {
   const canMaximizeRightPanel = rightPanelOpen;
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
+    !embedded && canMaximizeRightPanel && (reviewingSideChat || rightPanelState.maximized === true);
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
@@ -2013,6 +2034,8 @@ export default function ChatView(props: ChatViewProps) {
     backgroundSubmissionPending,
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
+  const deskDraft = deskHomeEnabled() && draftId && !embedded ? draftId : null;
+  const showDeskHome = !!deskDraft && isDraftHeroState;
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
     composerAnchorRef: draftHeroComposerAnchorRef,
@@ -3034,6 +3057,9 @@ export default function ChatView(props: ChatViewProps) {
       : {
           title: originLink.title,
           sideChat: originLink.kind === "side-chat",
+          ...(embedded && review?.sideKey
+            ? { reviewMessage: <ReviewMessage request={review.request} /> }
+            : {}),
           ...("environmentLabel" in originLink
             ? { environmentLabel: originLink.environmentLabel }
             : {}),
@@ -3244,6 +3270,30 @@ export default function ChatView(props: ChatViewProps) {
             ),
           ]
         : [];
+    const interruptionItems: ComposerBannerStackItem[] =
+      serverThreadShell &&
+      serverLatestRun?.status === "interrupted" &&
+      serverThreadShell.source.latestRunId === serverLatestRun.runId &&
+      !serverThreadShell.source.latestRunStopRequested &&
+      !serverRuntime?.lastError &&
+      !isProviderSubagent &&
+      canRunThreadCommand &&
+      !composerSendHeld &&
+      !hasHeldQueuedRuns &&
+      missingWorkspace === null &&
+      !limitRecoveryBanner
+        ? [
+            {
+              id: "interrupted-run",
+              variant: "warning",
+              icon: <CirclePauseIcon />,
+              title: gt`Run interrupted`,
+              description: canResume
+                ? gt`The last reply may be incomplete. Resume or add instructions below.`
+                : gt`The last reply may be incomplete. Send a message to continue.`,
+            },
+          ]
+        : [];
     const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
     const extensionStatusBanner = extensionStatusBannerItem(
       deriveProviderExtensionStatuses(serverProjection),
@@ -3268,6 +3318,7 @@ export default function ChatView(props: ChatViewProps) {
       return [
         ...feedbackBannerItems,
         ...fallbackItems,
+        ...interruptionItems,
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
@@ -3281,6 +3332,7 @@ export default function ChatView(props: ChatViewProps) {
     return [
       ...feedbackBannerItems,
       ...fallbackItems,
+      ...interruptionItems,
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
@@ -4170,19 +4222,37 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const reviewStrip =
+    activeThreadRef && activeThreadShell && !poppedOut ? (
+      <ReviewStrip
+        thread={activeThreadShell}
+        messages={serverProjection?.messages ?? []}
+        runs={serverProjection?.runs ?? []}
+        parent={parentPanel?.hostRef ?? null}
+        focusComposer={focusComposerStable}
+        opening={sideChat.starting}
+        openDraft={
+          sideChat.available && sideChatDisabledReason === null ? sideChat.openDraft : null
+        }
+      />
+    ) : null;
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
+      className={cn(
+        "relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background",
+        reviewingSideChat && "has-[[data-side-review]]:[&_[data-right-panel-tabbar]]:hidden",
+      )}
     >
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
+      {rightPanelControlsAtRoot && !embedded && !reviewingSideChat ? panelLayoutControls : null}
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
           rightPanelMaximized ? "w-0 flex-none" : "flex-1",
+          review?.discussion && !embedded && "has-[[data-opening-review]]:invisible",
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
         data-chat-column
@@ -4220,6 +4290,8 @@ export default function ChatView(props: ChatViewProps) {
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
+              review={reviewStrip}
+              threadGroupId={activeThreadShell?.group?.id}
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
@@ -4244,6 +4316,7 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {embedded ? reviewStrip : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
@@ -4438,9 +4511,12 @@ export default function ChatView(props: ChatViewProps) {
               data-chat-composer-overlay="true"
               className={cn(
                 TIMELINE_SELECTION_DRAG_LOCK_CLASS,
-                isDraftHeroState
-                  ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
+                "scrollbar-gutter-both",
+                showDeskHome
+                  ? "pointer-events-auto absolute inset-0 z-20 overflow-y-auto overscroll-contain pt-16 [@media(min-height:57rem)]:pt-20 [@media(max-height:34rem)]:pt-2"
+                  : isDraftHeroState
+                    ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
+                    : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
               )}
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
@@ -4448,7 +4524,11 @@ export default function ChatView(props: ChatViewProps) {
                   data-chat-composer-stack="true"
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
                 >
-                  {isDraftHeroState ? (
+                  {showDeskHome ? (
+                    <h1 className="mb-5 text-center text-2xl font-medium tracking-tight text-balance sm:text-3xl">
+                      {gt`What should we build?`}
+                    </h1>
+                  ) : isDraftHeroState ? (
                     <div className="absolute inset-x-0 bottom-full">
                       <div
                         // The dictation level pill floats in the same spot, so the headline steps up for it.
@@ -4481,6 +4561,7 @@ export default function ChatView(props: ChatViewProps) {
                       onOpenThread={onOpenRelatedThreadStable}
                     />
                     <div className="relative">
+                      {deskDraft ? <IdeaContext draftId={deskDraft} /> : null}
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}
@@ -4688,6 +4769,14 @@ export default function ChatView(props: ChatViewProps) {
                               />
                             )}
                           </div>
+                          {showDeskHome && (
+                            <DraftHeroHeadline
+                              compact
+                              draftId={draftId}
+                              activeProjectRef={activeProjectRef}
+                              activeProjectTitle={activeProject?.title ?? null}
+                            />
+                          )}
                         </ComposerSurface.Host>
                         <div className="min-h-0">
                           <div
@@ -4765,12 +4854,23 @@ export default function ChatView(props: ChatViewProps) {
                         </div>
                       </ComposerSurface.Shell>
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
-                        // Out of flow, like the headline, so a notice never moves the centered composer.
-                        // Short windows keep the notice in flow so it can use the space above.
-                        <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
+                        <div
+                          className={cn(
+                            "flex flex-col gap-1 pt-4",
+                            !showDeskHome &&
+                              "absolute inset-x-0 top-full [@media(max-height:34rem)]:static",
+                          )}
+                        >
                           <ComposerBannerStack items={composerBannerItems} detached />
                         </div>
                       ) : null}
+                      {showDeskHome && deskDraft && (
+                        <DeskHome
+                          key={deskDraft}
+                          draftId={deskDraft}
+                          environmentId={activeThread.environmentId}
+                        />
+                      )}
                     </div>
                     <div
                       aria-hidden

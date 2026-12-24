@@ -1,3 +1,4 @@
+import { ticketSearch } from "~/components/board/BoardFilter";
 import {
   workflowReferenceIssue,
   workflowReferenceLabel,
@@ -123,9 +124,9 @@ export function useOpenReferencePage(
           ...(reference.url === null ? {} : { url: reference.url }),
         });
         void navigate({
-          to: "/issues",
+          to: "/pull-requests",
           search: {
-            ...readIssueListPreferences(),
+            ...ticketSearch(readIssueListPreferences()),
             selectedEnvironmentId: environmentId,
             selectedProjectId: issue.projectId,
             ...(issue.host === undefined ? {} : { selectedHost: issue.host }),

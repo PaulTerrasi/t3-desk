@@ -232,7 +232,17 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
     const last = screen.getByRole("button", { name: "Update everything" });
     await expect.element(last).toBeVisible();
     const footer = last.element().closest('[data-sidebar="footer"]')!;
-    expect(footer.querySelectorAll("button")).toHaveLength(count);
+    // T3 Code adds Home and three plans and combines PRs and tickets into one control.
+    const buttons = footer.querySelectorAll("button");
+    expect(buttons).toHaveLength(count + 3);
+    expect(footer.querySelectorAll('button[aria-label="PRs & tickets"]')).toHaveLength(1);
+    expect(footer.querySelector('button[aria-label="Issues"]')).toBeNull();
+    expect(footer.querySelector('button[aria-label="Home"]')).not.toBeNull();
+    for (const button of buttons) {
+      const bounds = button.getBoundingClientRect();
+      expect(bounds.left).toBeGreaterThanOrEqual(footer.getBoundingClientRect().left);
+      expect(bounds.right).toBeLessThanOrEqual(footer.getBoundingClientRect().right);
+    }
     expect(last.element().getBoundingClientRect().right).toBeLessThanOrEqual(
       footer.getBoundingClientRect().right,
     );

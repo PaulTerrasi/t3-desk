@@ -1,3 +1,4 @@
+import { BoardFilter } from "../board/BoardFilter";
 import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts/pullRequest";
 import { T, useGT, useMessages } from "gt-react";
 import { Plug2Icon, SearchIcon } from "lucide-react";
@@ -192,7 +193,7 @@ export function PullRequestsColumn({
           <WorkspaceBreadcrumb ariaLabel={gt`Pull request scope`} className="overflow-hidden">
             <WorkspaceBreadcrumbItem current className={cn(searchExpanded && "sr-only")}>
               <h1 className="truncate">
-                <T>Pull requests</T>
+                <T>PRs &amp; tickets</T>
               </h1>
             </WorkspaceBreadcrumbItem>
             {searchExpanded ? null : <WorkspaceBreadcrumbSeparator />}
@@ -224,7 +225,7 @@ export function PullRequestsColumn({
           <WorkspaceBreadcrumb ariaLabel={gt`Pull requests breadcrumb`}>
             <WorkspaceBreadcrumbItem current>
               <h1 className="truncate">
-                <T>Pull requests</T>
+                <T>PRs &amp; tickets</T>
               </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
@@ -252,6 +253,7 @@ export function PullRequestsColumn({
         className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
       >
         <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+          <BoardFilter value="prs" />
           <div className="flex flex-col gap-3">
             <div ref={inFlowSearchRef} className="flex flex-wrap items-center gap-2">
               <div className="min-w-0 basis-full @lg/pr-list:min-w-48 @lg/pr-list:basis-0 @lg/pr-list:flex-1">

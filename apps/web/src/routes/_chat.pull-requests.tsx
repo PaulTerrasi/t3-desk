@@ -1,3 +1,6 @@
+import { IssuesPage } from "../components/issue/IssuesPage";
+import { issuesSearchFromUrl } from "../components/issue/issuesSearch.logic";
+import { boardKind, type BoardSearch } from "../components/board/BoardFilter";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Option from "effect/Option";
@@ -43,7 +46,8 @@ function pullRequestSearchLabels(raw: unknown): PullRequestsSearch["labels"] {
 export const Route = createFileRoute("/_chat/pull-requests")({
   // Include every optional key as explicit undefined when invalid so raw parent search values do
   // not survive the router's search merge.
-  validateSearch: (raw: Record<string, unknown>): PullRequestsSearch => ({
+  validateSearch: (raw: Record<string, unknown>): BoardSearch => ({
+    board: boardKind(raw),
     selectedUrl: searchString(raw.selectedUrl, 4096),
     involvement:
       raw.involvement === "reviewing" || raw.involvement === "authored" ? raw.involvement : "all",
@@ -84,6 +88,12 @@ export const Route = createFileRoute("/_chat/pull-requests")({
         ? boundPullRequestFilterText(raw.author.trim()) || undefined
         : undefined,
     labels: pullRequestSearchLabels(raw.labels),
+    ...(boardKind(raw) !== "prs" ? issuesSearchFromUrl(raw) : {}),
   }),
-  component: PullRequestsPage,
+  component: BoardRoute,
 });
+
+function BoardRoute() {
+  const {board}=Route.useSearch();
+  return board === "prs" ? <PullRequestsPage/> : <IssuesPage/>;
+}

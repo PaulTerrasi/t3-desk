@@ -1,3 +1,5 @@
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { captureIdeas } from "../workstreams/deskSuggestions";
 import * as Equal from "effect/Equal";
 import { type M, useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -75,6 +77,7 @@ import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
 } from "@t3tools/shared/composerContextClipboard";
+import { recordReviewSend, withReviewQuote } from "../workstreams/reviewSession";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { planAdvanceToNextThread } from "../../advanceToNextThread";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -1071,7 +1074,15 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const threadIdForSend = activeThread.id;
-    const sendSnapshot = snapshotComposerSend({
+    const ideas = captureIdeas(isLocalDraftThread && !directAnnotation ? draftId : null);
+    if (ideas.hasContext && appAtomRegistry.get(localEnvironmentIdAtom) !== environmentId) {
+      setThreadError(
+        threadIdForSend,
+        m(msg("Remove local suggestions or choose this Mac before sending.")),
+      );
+      return;
+    }
+    const originalSnapshot = snapshotComposerSend({
       prompt: promptForSend,
       images: composerImages,
       files: composerFiles,
@@ -1083,6 +1094,10 @@ export function useComposerSend(input: ComposerSendInput) {
       environmentContexts: composerEnvironmentContexts,
       replyTo,
     });
+    const sendSnapshot = {
+      ...originalSnapshot,
+      messageText: ideas.attach(originalSnapshot.messageText),
+    };
     const {
       files: composerFilesSnapshot,
       attachments: composerAttachmentsSnapshot,
@@ -1229,12 +1244,16 @@ export function useComposerSend(input: ComposerSendInput) {
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
+    const body = messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT;
     const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,
       models: ctxSelectedProviderModels,
       effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      text:
+        activeThread.latestUserMessageAt || directAnnotation
+          ? body
+          : withReviewQuote(activeThreadKey, body),
     });
     if (
       isCurrentRouteThread() &&
@@ -1535,6 +1554,7 @@ export function useComposerSend(input: ComposerSendInput) {
     });
     if (multipleModelSelections !== null) {
       await sendToMultipleModels({
+        onIdeasAccepted: ideas.confirm,
         threadId: threadIdForSend,
         project: activeProject,
         branch: activeThreadBranch!,
@@ -1581,6 +1601,10 @@ export function useComposerSend(input: ComposerSendInput) {
     } else {
       optimisticBlobPreviews.release(optimisticMessage);
     }
+    recordReviewSend(
+      scopedThreadKey(scopeThreadRef(activeThread.environmentId, threadIdForSend)),
+      messageIdForSend,
+    );
     setOptimisticUserMessages((existing) => [...existing, optimisticMessage]);
     setThreadError(threadIdForSend, null);
     if (expiredTerminalContextCount > 0) {
@@ -1786,6 +1810,7 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        ideas.confirm();
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,

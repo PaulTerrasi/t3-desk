@@ -281,6 +281,20 @@ describe("summarizeToolGroup follow-on clauses", () => {
       toolTitle: title,
       toolLifecycleStatus: "completed",
     }) satisfies WorkLogPresentationEntry;
+  it("distinguishes stopped tools in a folded group", () => {
+    const stopped = {
+      ...entry("a", "command_execution", "pnpm test"),
+      toolLifecycleStatus: "stopped" as const,
+    };
+    expect(summarizeToolGroup([stopped])).toEqual({
+      summary: "1 tool call stopped",
+      hasFailure: false,
+    });
+    expect(summarizeToolGroup([entry("b", "command_execution", "ls"), stopped]).summary).toBe(
+      "Ran 1 command · 1 stopped",
+    );
+  });
+
   const german: Record<string, string> = {
     "Ran 1 command": "1 Befehl ausgeführt",
     "Searched code 1 time": "Code 1-mal durchsucht",

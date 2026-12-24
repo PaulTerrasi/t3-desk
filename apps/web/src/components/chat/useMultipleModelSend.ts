@@ -94,6 +94,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     branch,
     selections,
     targets,
+    onIdeasAccepted,
     sendSnapshot,
     createdAt,
     attachmentsPromise,
@@ -108,6 +109,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     readonly branch: string;
     readonly selections: ReadonlyArray<ModelSelection>;
     readonly targets: ReadonlyArray<MultipleModelTarget>;
+    readonly onIdeasAccepted: () => void;
     readonly sendSnapshot: ComposerSendSnapshot;
     readonly createdAt: string;
     readonly attachmentsPromise: ReturnType<typeof prepareTurnAttachments>;
@@ -233,6 +235,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
       releasedComposer = true;
       await starts;
       if (startedCount > 0) {
+        if (!failedSelections.length) onIdeasAccepted();
         toastManager.add(
           stackedThreadToast({
             type: "success",

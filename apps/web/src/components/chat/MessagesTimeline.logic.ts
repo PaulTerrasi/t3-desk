@@ -1428,6 +1428,8 @@ function deriveTurnFolds(input: {
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
   const interruptedRunIds = new Set<RunId>();
+  // A stop request may come from another agent. A provider interruption may have no request.
+  const requestedStops = new Set<RunId>();
   // Interrupt events stay out of turn groups, but a stopped turn ran until its stop landed.
   const stoppedAtByRunId = new Map<RunId, string>();
   for (const entry of input.timelineEntries) {
@@ -1439,6 +1441,7 @@ function deriveTurnFolds(input: {
     ) {
       const { runId } = entry.projectedItem.item;
       interruptedRunIds.add(runId);
+      if (entry.projectedItem.item.type === "run_interrupt_request") requestedStops.add(runId);
       if (entry.projectedItem.item.type === "run_interrupt_result") {
         stoppedAtByRunId.set(
           runId,
@@ -1574,9 +1577,13 @@ function deriveTurnFolds(input: {
     const { resolve } = input;
     const duration = elapsedMs !== null ? formatDuration(elapsedMs, resolve) : null;
     const label = isStoppedTurn
-      ? duration
-        ? resolve(msg`You stopped after ${{ duration }}`)
-        : resolve(msg("You stopped this response"))
+      ? requestedStops.has(runId)
+        ? duration
+          ? resolve(msg`Stopped after ${{ duration }}`)
+          : resolve(msg("Response stopped"))
+        : duration
+          ? resolve(msg`Interrupted after ${{ duration }}`)
+          : resolve(msg("Response interrupted"))
       : duration
         ? resolve(msg`Worked for ${{ duration }}`)
         : resolve(msg("Worked"));
