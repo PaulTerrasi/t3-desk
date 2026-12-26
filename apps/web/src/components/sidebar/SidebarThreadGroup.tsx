@@ -139,7 +139,7 @@ const startsCollapsed = (section: SidebarSection) => section === "snoozed" || se
 // pin/unpin and keeps existing saved entries working. Parked shelves keep section-scoped keys
 // so toggling there never collapses or expands the same group above the viewport.
 function collapseKey(section: SidebarSection, groupId: string) {
-  return startsCollapsed(section) ? `${section}:${groupId}` : groupId;
+  return section === "working" || startsCollapsed(section) ? `${section}:${groupId}` : groupId;
 }
 
 // One outline for each group in each section. `toggled` holds collapse keys.
@@ -245,6 +245,7 @@ export function useSidebarOutlines(input: {
 
 export function SidebarThreadGroup(props: {
   outline: Outline;
+  workingCount: number;
   canEdit: boolean;
   canSettle: boolean;
   canPin: boolean;
@@ -350,7 +351,7 @@ export function SidebarThreadGroup(props: {
       ref={setNodeRef}
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
-        "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        "group/thread-group @container/desk-group relative flex h-9 shrink-0 list-none items-center pt-1",
         props.tint &&
           cn(
             "isolate before:absolute before:inset-x-0 before:top-1 before:bottom-0 before:-z-10 before:rounded-t-md",
@@ -448,6 +449,13 @@ export function SidebarThreadGroup(props: {
               />
               <span className="sr-only">{status.label}</span>
             </>
+          ) : props.workingCount > 0 ? (
+            <span className="shrink-0 whitespace-nowrap">
+              <span className="@max-[15rem]/desk-group:sr-only">
+                {gt`${{ count: members.length }} here`} ·{" "}
+              </span>
+              {gt`${{ working: props.workingCount }} working`}
+            </span>
           ) : (
             <>
               {members.length}
