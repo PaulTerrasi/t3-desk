@@ -145,9 +145,7 @@ function LimitButton({ summary, now }: { summary: Summary; now: number }) {
             className={cn(
               "flex min-w-0 items-center justify-center rounded-md px-0.5 py-1 @max-[15rem]/usage:px-0 text-2xs focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
               tone[level],
-              level === "critical"
-                ? "bg-error/10 hover:bg-error/15 aria-expanded:bg-error/15"
-                : "hover:bg-sidebar-row-hover aria-expanded:bg-sidebar-row-hover",
+              "hover:bg-sidebar-row-hover aria-expanded:bg-sidebar-row-hover",
             )}
           />
         }
@@ -156,12 +154,7 @@ function LimitButton({ summary, now }: { summary: Summary; now: number }) {
           <span className="row-span-2 @max-[18rem]/usage:row-span-1 @max-[18rem]/usage:row-start-2">
             <RemainingRing left={minimum} />
           </span>
-          <span
-            className={cn(
-              "max-w-full truncate @max-[18rem]/usage:col-span-2",
-              level === "critical" ? "font-medium" : "text-secondary-label",
-            )}
-          >
+          <span className="max-w-full truncate text-secondary-label @max-[18rem]/usage:col-span-2">
             {bucket}
           </span>
           <span
