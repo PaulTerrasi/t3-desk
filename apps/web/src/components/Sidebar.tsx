@@ -272,8 +272,6 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
-import { buildInbox } from "./sidebar/attention";
-import { InboxHeading, InboxSwitch } from "./sidebar/SidebarInbox";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -1514,43 +1512,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
 
-  // Keep every group discoverable on first use. Remember a deliberate switch, never auto-switch.
-  const [inboxSelected, setInboxSelected] = useLocalStorage(
-    "t3code:desk:inbox:v1",
-    false,
-    Schema.Boolean,
-  );
-  const canShowInbox = !isMobile && !boringSidebarEnabled;
-  const inInbox = canShowInbox && inboxSelected && showThreadList;
-  const visits = useUiStateStore((store) => store.threadLastVisitedAtById);
-  // Keep a reply in its original position until the reader leaves it.
-  const [reading, setReading] = useState<{ key: string; runId: string } | null>(null);
-  const inbox = buildInbox(
-    [...pinnedThreads, ...activeThreads],
-    visits,
-    routeRowThreadKey,
-    reading,
-  );
   const setThreadGroups = useSetThreadGroups();
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
     useSidebarOutlines({
       sections: [
-        ["pinned", inInbox ? [] : pinnedThreads],
-        ["active", !inInbox && projectFolders === null ? activeThreads : []],
+        ["pinned", pinnedThreads],
+        ["active", projectFolders === null ? activeThreads : []],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
         ["settled", settledShelfExpanded ? renderedSettledThreads : []],
       ],
       routeKey: routeRowThreadKey,
-      threadKeys: inInbox
-        ? [
-            ...inbox.rows.keys(),
-            ...allOrderedThreadKeys.filter((key) => {
-              const section = sectionByThreadKey.get(key);
-              return section !== "pinned" && section !== "active";
-            }),
-          ]
-        : allOrderedThreadKeys,
+      threadKeys: allOrderedThreadKeys,
       settledThreads,
       loadedThreads: threads,
     });
@@ -1715,10 +1688,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return mapping;
   })();
 
-  const navigateToThread = useStableCallback((threadRef: ScopedThreadRef, state?: HistoryState) => {
-    const key = scopedThreadKey(threadRef);
-    const runId = threadByKey.get(key)?.latestRun?.runId;
-    setReading(inInbox && runId && inbox.rows.get(key) === "replies" ? { key, runId } : null);
+  const navigateToThread = (threadRef: ScopedThreadRef, state?: HistoryState) => {
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
       clearSelection();
     }
@@ -1730,7 +1700,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       params: buildThreadRouteParams(threadRef),
       ...(state ? { state } : {}),
     });
-  });
+  };
 
   const navigateToDraft = (draftId: DraftId, state?: HistoryState) => {
     clearSelection();
@@ -2572,16 +2542,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    const pinnedRows = inInbox ? [] : rowsOf(pinnedThreads, "pinned");
+    const pinnedRows = rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
-    const activeRows: SidebarListItem[] = inInbox
-      ? [...inbox.rows.keys()].map((key) => ({
-          kind: "thread",
-          key,
-          section: sectionByThreadKey.get(key)!,
-        }))
-      : rowsOf(activeThreads, "active");
+    const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
     if (workingThreads.length > 0) {
@@ -3864,17 +3828,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
-            {canShowInbox && showThreadList && projects.length > 0 ? (
-              <InboxSwitch
-                active={inInbox}
-                count={inbox.sections.needs.length}
-                onSelect={(next) => {
-                  clearSelection();
-                  setInboxSelected(next);
-                  scrollSidebarToTop(sidebarContentRef.current);
-                }}
-              />
-            ) : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger
@@ -4098,30 +4051,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
-                      const inboxSection = inInbox ? inbox.rows.get(threadKey) : undefined;
-                      const rowVariant = inboxSection
-                        ? "folder-multiline"
-                        : outline
-                          ? "outline"
-                          : folderRow
-                            ? folderRowsMultiline
-                              ? "folder-multiline"
-                              : "folder"
-                            : isCard
-                              ? "card"
-                              : "slim";
+                      const rowVariant = outline
+                        ? "outline"
+                        : folderRow
+                          ? folderRowsMultiline
+                            ? "folder-multiline"
+                            : "folder"
+                          : isCard
+                            ? "card"
+                            : "slim";
                       return (
                         <MemoSortableThreadRow
                           key={threadKey}
                           sortableId={threadKey}
                           contextDrag={isContextDrag}
-                          inboxSection={inboxSection}
-                          previewReply={
-                            inboxSection === "replies" &&
-                            inbox.sections.replies.slice(0, 3).includes(threadKey)
-                          }
                           sortableDisabled={
-                            inInbox ||
                             renamingThreadKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
@@ -4270,7 +4214,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             onPin={pinThreadGroup}
                             contextDrag={isContextDrag}
                             draggable={
-                              !inInbox &&
                               (item.section === "pinned" || item.section === "active") &&
                               optimisticDrop === null
                             }
@@ -4337,16 +4280,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
-                        const section = inInbox ? inbox.rows.get(item.key) : undefined;
-                        if (section && item.key === inbox.sections[section][0]) {
-                          items.push(
-                            <InboxHeading
-                              key={section}
-                              section={section}
-                              count={inbox.sections[section].length}
-                            />,
-                          );
-                        }
                         if (!item.hidden)
                           items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                         continue;
@@ -4431,16 +4364,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "active-placeholder":
-                          if (inInbox && !showEmptyState && inbox.rows.size === 0) {
-                            items.push(
-                              <li
-                                key="clear"
-                                className="px-3 py-6 text-center text-sm text-sidebar-muted-foreground"
-                              >
-                                <T>No threads need you right now.</T>
-                              </li>,
-                            );
-                          }
                           items.push(
                             <SidebarSectionPlaceholder
                               key="active-placeholder"

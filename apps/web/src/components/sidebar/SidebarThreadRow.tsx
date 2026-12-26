@@ -171,8 +171,8 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
-import { attentionReason, shortModel, type InboxSection } from "./attention";
-import { reasonStyle, ReplyLine } from "./SidebarInbox";
+import { attentionReason, shortModel } from "./attention";
+import { reasonStyle } from "./reasonStyle";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -878,8 +878,6 @@ export function ThreadTopStatusLabel(props: {
 }
 
 type SidebarThreadRowProps = {
-  inboxSection?: InboxSection | undefined;
-  previewReply?: boolean;
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
@@ -1132,11 +1130,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     props.wokeAt,
     gt,
   );
-  const inbox = props.inboxSection;
   const reason = attentionReason(thread);
   const action = reason ? reasonStyle(reason, gt) : null;
   const shouldRecede =
-    !inbox &&
     !action &&
     shouldRecedeThreadListRow({
       status,
@@ -1375,16 +1371,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
-  const inboxContext = thread.group?.name ?? props.projectDisplayName;
-  const inboxMachine = props.multipleEnvironments ? props.environmentLabel : null;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: pendingSync ? gt`Pending` : (action?.label ?? topStatus?.label ?? null),
-    projectDisplayName: inbox
-      ? [thread.group?.name, props.projectDisplayName, inboxMachine, modelLabel]
-          .filter(Boolean)
-          .join(", ")
-      : props.projectDisplayName,
+    projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
 
@@ -1996,7 +1986,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               role="button"
               tabIndex={0}
               data-sidebar-row={threadKey}
-              data-inbox-section={inbox}
               data-sidebar-parent={props.navigationParent}
               aria-label={accessibility.label}
               aria-current={accessibility.current}
@@ -2015,7 +2004,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                inbox ? "my-px px-3 py-2" : outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolder && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2049,21 +2038,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {outline && shows("projectIcon") ? (
               <span className="shrink-0 @max-[14rem]/desk-row:hidden">{projectFavicon}</span>
             ) : null}
-            {inbox && action ? (
-              <action.Icon aria-hidden className={cn("size-4 shrink-0", action.color)} />
-            ) : null}
-            {inbox === "replies" ? (
-              <span
-                className={cn(
-                  "mx-1 size-2 shrink-0 rounded-full",
-                  isUnread ? "bg-info-foreground" : "border border-sidebar-muted-foreground",
-                )}
-                aria-hidden
-              />
-            ) : null}
             {draftIndicator}
             {title}
-            {inbox ? null : outline ? (
+            {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
                 {titleLineItems}
@@ -2114,8 +2091,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
-                  ) : inbox ? (
-                    <span className="text-xs @max-[13rem]/desk-row:hidden">{activityTime}</span>
                   ) : outlineAction ? null : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
@@ -2224,38 +2199,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {props.sweepAction !== null ? dragDestination : null}
           </div>
-          {inbox ? (
-            <div className={cn("min-w-0", (action || inbox === "replies") && "ps-6.5")}>
-              <div className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-sidebar-muted-foreground">
-                {action ? (
-                  <>
-                    <span className={cn("shrink-0 font-medium", action.color)}>{action.label}</span>
-                    <span aria-hidden>·</span>
-                  </>
-                ) : null}
-                <span className="min-w-0 flex-1 truncate" dir="auto">
-                  {inboxMachine && inboxContext ? (
-                    <>
-                      <bdi>{inboxContext}</bdi> · <bdi>{inboxMachine}</bdi>
-                    </>
-                  ) : (
-                    (inboxContext ?? props.environmentLabel)
-                  )}
-                </span>
-                {prBadge}
-                {shows("agents") ? (
-                  <span
-                    className={cn("max-w-[40%] truncate", action && "@max-[16rem]/desk-row:hidden")}
-                  >
-                    {shortModel(modelLabel)}
-                  </span>
-                ) : null}
-              </div>
-              {props.previewReply && leaseLiveStatus ? <ReplyLine thread={thread} /> : null}
-            </div>
-          ) : multiline ? (
-            metaLine
-          ) : null}
+          {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
       </li>
     );

@@ -1586,7 +1586,7 @@ describe("sidebar thread card layout", () => {
 });
 
 describe("sidebar thread group collapse", () => {
-  it("keeps one approval in Inbox while five group members work, even with the group closed", async () => {
+  it("separates a pending approval from five group members that are still working", async () => {
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
@@ -1597,7 +1597,6 @@ describe("sidebar thread group collapse", () => {
       sidebarWorkingShelfEnabled: true,
     });
     for (const [key, value] of [
-      ["t3code:desk:inbox:v1", "false"],
       ["t3code:sidebar:collapsed-groups", "[]"],
       ["t3code:sidebar:working-expanded", "true"],
     ] as const) {
@@ -1637,12 +1636,8 @@ describe("sidebar thread group collapse", () => {
     expect(heading("active").textContent).toContain("1 here · 5 working");
     await userEvent.click(heading("active"));
     await expect.element(heading("working")).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(screen.getByRole("button", { name: /^Inbox\s*1$/ }));
-    const needs = screen.container.querySelectorAll('[data-inbox-section="needs"]');
-    expect(needs).toHaveLength(1);
-    expect(needs[0]?.textContent).toContain("Caption");
-    expect(needs[0]?.textContent).toContain("Review request");
-    await userEvent.click(screen.getByRole("button", { name: "All threads" }));
+    expect(screen.container.querySelector('[data-sidebar-row$=":mixed-0"]')).toBeNull();
+    expect(screen.container.querySelector('[data-sidebar-row$=":mixed-1"]')).not.toBeNull();
     await expect.element(heading("active")).toHaveAttribute("aria-expanded", "false");
     await expect.element(heading("working")).toHaveAttribute("aria-expanded", "true");
   });
