@@ -173,7 +173,7 @@ import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadGroupBranch } from "./ThreadGroupBranch";
 import { attentionReason, shortModel } from "./attention";
-import { reasonStyle, reasonBadge } from "./reasonStyle";
+import { reasonStyle } from "./reasonStyle";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -2050,7 +2050,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             )}
             {compact && outlineAction ? (
-              <span className={reasonBadge(outlineAction)}>{outlineAction.label}</span>
+              <span
+                className={cn(
+                  "inline-flex max-w-[55%] shrink-0 items-center gap-1.5 text-xs font-medium",
+                  outlineAction.color,
+                )}
+              >
+                <outlineAction.Icon
+                  aria-hidden
+                  className="size-3.5 shrink-0 @max-[13rem]/desk-row:hidden"
+                />
+                <span className="truncate">{outlineAction.label}</span>
+              </span>
             ) : outline && projectFavicon && shows("projectIcon") ? (
               <span className="shrink-0 @max-[14rem]/desk-row:hidden">{projectFavicon}</span>
             ) : null}

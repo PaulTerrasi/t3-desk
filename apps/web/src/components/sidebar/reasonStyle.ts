@@ -1,4 +1,3 @@
-import { cn } from "~/lib/utils";
 import type { useGT } from "gt-react";
 import {
   CircleAlertIcon,
@@ -12,10 +11,9 @@ import {
 } from "lucide-react";
 import type { AttentionReason } from "./attention";
 
-const error = "text-error-foreground";
-
 export function reasonStyle(reason: AttentionReason, gt: ReturnType<typeof useGT>) {
   const warm = "text-warning-foreground";
+  const error = "text-error-foreground";
   switch (reason) {
     case "edit":
       return { label: gt`Approve edit`, Icon: FilePenLineIcon, color: warm };
@@ -50,13 +48,4 @@ export function reasonStyle(reason: AttentionReason, gt: ReturnType<typeof useGT
     case "failed":
       return { label: gt`Run failed`, Icon: CircleAlertIcon, color: error };
   }
-}
-
-// A single reading position for the reason, even under a folded workstream.
-export function reasonBadge(action: ReturnType<typeof reasonStyle>) {
-  return cn(
-    "inline-block max-w-[65%] shrink-0 truncate rounded px-1.5 py-0.5 text-xs font-semibold leading-4 @max-[13rem]/desk-row:px-1 @max-[13rem]/desk-row:text-2xs",
-    action.color,
-    action.color === error ? "bg-error/10" : "bg-warning/12",
-  );
 }

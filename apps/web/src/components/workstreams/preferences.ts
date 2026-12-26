@@ -24,7 +24,8 @@ export const useWorkstreams = () =>
 const ids = Schema.Array(Schema.String);
 const none: readonly string[] = [];
 export const useExpandedAgents = () => useLocalStorage("t3code:desk:agents:v2", none, ids);
-export const useCollapsedReview = () => useLocalStorage("t3code:desk:fold:v2", none, ids);
+export const useCollapsedSwarms = () =>
+  useLocalStorage("t3code:desk:collapsed-swarms:v1", none, ids);
 // Only opaque decision identities are saved here, never the contents of the conversations.
 export const useClosedDecisions = () => useLocalStorage("t3code:desk:closed:v2", none, ids);
 export function toggleId(previous: readonly string[], key: string) {
