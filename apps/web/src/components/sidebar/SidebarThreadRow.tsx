@@ -171,6 +171,8 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
+import { attentionReason, shortModel, type InboxSection } from "./attention";
+import { reasonStyle, ReplyLine } from "./SidebarInbox";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -876,6 +878,8 @@ export function ThreadTopStatusLabel(props: {
 }
 
 type SidebarThreadRowProps = {
+  inboxSection?: InboxSection | undefined;
+  previewReply?: boolean;
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
@@ -1127,13 +1131,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     props.wokeAt,
     gt,
   );
-  const shouldRecede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  const inbox = props.inboxSection;
+  const reason = attentionReason(thread);
+  const action = reason ? reasonStyle(reason, gt) : null;
+  const shouldRecede =
+    !inbox &&
+    !action &&
+    shouldRecedeThreadListRow({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1366,8 +1376,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
-    projectDisplayName: props.projectDisplayName,
+    statusLabel: pendingSync ? gt`Pending` : (action?.label ?? topStatus?.label ?? null),
+    projectDisplayName: inbox
+      ? [thread.group?.name, props.projectDisplayName, modelLabel].filter(Boolean).join(", ")
+      : props.projectDisplayName,
     isActive: props.isActive,
   });
 
@@ -1523,7 +1535,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             type="button"
             aria-label={gt`Unpin thread`}
             onClick={handleUnpinClick}
-            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/65 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-info-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
         label={
@@ -1534,7 +1546,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         <PinIcon
           aria-hidden
-          className="size-3 shrink-0 group-hover/unpin:hidden group-focus-visible/unpin:hidden"
+          className="size-3.5 shrink-0 fill-current group-hover/unpin:hidden group-focus-visible/unpin:hidden"
         />
         <PinOffIcon
           aria-hidden
@@ -1545,7 +1557,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <PinIcon
         aria-label={gt`Pinned`}
         role="img"
-        className="size-3 shrink-0 text-muted-foreground/65"
+        className="size-3.5 shrink-0 fill-current text-info-foreground"
       />
     )
   ) : null;
@@ -1711,6 +1723,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
             {providerIcon}
+            <span className="max-w-24 truncate text-xs font-normal text-sidebar-muted-foreground">
+              {shortModel(modelLabel)}
+            </span>
           </span>
         );
       case "spacer":
@@ -1954,6 +1969,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               role="button"
               tabIndex={0}
               data-sidebar-row={threadKey}
+              data-inbox-section={inbox}
               data-sidebar-parent={props.navigationParent}
               aria-label={accessibility.label}
               aria-current={accessibility.current}
@@ -1967,12 +1983,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
                 rowSurfaceClassName,
+                (inbox || outline) && "@container/desk-row",
                 outline && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                inbox ? "my-px px-3 py-2" : outline ? "ps-3" : inFolder && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2003,10 +2020,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ) : null}
               </span>
             )}
-            {outline && shows("projectIcon") ? projectFavicon : null}
+            {outline && shows("projectIcon") ? (
+              <span className="shrink-0 @max-[14rem]/desk-row:hidden">{projectFavicon}</span>
+            ) : null}
+            {inbox && action ? (
+              <action.Icon aria-hidden className={cn("size-4 shrink-0", action.color)} />
+            ) : null}
+            {inbox === "replies" ? (
+              <span
+                className={cn(
+                  "mx-1 size-2 shrink-0 rounded-full",
+                  isUnread ? "bg-info-foreground" : "border border-sidebar-muted-foreground",
+                )}
+                aria-hidden
+              />
+            ) : null}
             {draftIndicator}
             {title}
-            {outline ? (
+            {inbox ? null : outline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
                 {titleLineItems}
@@ -2056,6 +2087,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       {/* The clock tells a wake time from an age at a glance. */}
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
+                    </span>
+                  ) : inbox ? (
+                    <span className="text-xs @max-[13rem]/desk-row:hidden">{activityTime}</span>
+                  ) : outline && action ? (
+                    <span className={cn("text-xs font-medium", action.color)}>
+                      <action.Icon
+                        aria-label={action.label}
+                        className="hidden size-4 @max-[14rem]/desk-row:block"
+                      />
+                      <span className="@max-[14rem]/desk-row:hidden">{action.label}</span>
                     </span>
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
@@ -2165,7 +2206,32 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {props.sweepAction !== null ? dragDestination : null}
           </div>
-          {multiline ? metaLine : null}
+          {inbox ? (
+            <div className={cn("min-w-0", (action || inbox === "replies") && "ps-6.5")}>
+              <div className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-sidebar-muted-foreground">
+                {action ? (
+                  <>
+                    <span className={cn("shrink-0 font-medium", action.color)}>{action.label}</span>
+                    <span aria-hidden>·</span>
+                  </>
+                ) : null}
+                <span className="min-w-0 flex-1 truncate" dir="auto">
+                  {thread.group?.name ?? props.projectDisplayName ?? props.environmentLabel}
+                </span>
+                {prBadge}
+                {shows("agents") ? (
+                  <span
+                    className={cn("max-w-[40%] truncate", action && "@max-[16rem]/desk-row:hidden")}
+                  >
+                    {shortModel(modelLabel)}
+                  </span>
+                ) : null}
+              </div>
+              {props.previewReply && leaseLiveStatus ? <ReplyLine thread={thread} /> : null}
+            </div>
+          ) : multiline ? (
+            metaLine
+          ) : null}
         </ThreadHoverCardTrigger>
       </li>
     );
