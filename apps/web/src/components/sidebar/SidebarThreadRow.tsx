@@ -1316,7 +1316,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const groupTint =
     variant === "outline" && props.dragInGroup == null ? props.groupTint : undefined;
   const rowSurfaceClassName = cn(
-    "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "@container/desk-row group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
@@ -1723,7 +1723,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
             {providerIcon}
-            <span className="max-w-24 truncate text-xs font-normal text-sidebar-muted-foreground">
+            <span
+              className={cn(
+                "max-w-24 truncate text-xs font-normal text-sidebar-muted-foreground",
+                variant === "card" && "@max-[17rem]/desk-row:hidden",
+              )}
+            >
               {shortModel(modelLabel)}
             </span>
           </span>
@@ -1983,7 +1988,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
                 rowSurfaceClassName,
-                (inbox || outline) && "@container/desk-row",
                 outline && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"

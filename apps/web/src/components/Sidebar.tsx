@@ -1713,7 +1713,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return mapping;
   })();
 
-  const navigateToThread = (threadRef: ScopedThreadRef, state?: HistoryState) => {
+  const navigateToThread = useStableCallback((threadRef: ScopedThreadRef, state?: HistoryState) => {
     const key = scopedThreadKey(threadRef);
     const runId = threadByKey.get(key)?.latestRun?.runId;
     setReading(inInbox && runId && inbox.rows.get(key) === "replies" ? { key, runId } : null);
@@ -1728,7 +1728,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       params: buildThreadRouteParams(threadRef),
       ...(state ? { state } : {}),
     });
-  };
+  });
 
   const navigateToDraft = (draftId: DraftId, state?: HistoryState) => {
     clearSelection();
