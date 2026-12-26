@@ -2,7 +2,7 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { EnvironmentThreadShell as Thread } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   CheckIcon,
@@ -16,7 +16,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { composerDraftHasNonPromptContent, useComposerDraftStore } from "~/composerDraftStore";
 import { cn } from "~/lib/utils";
 import { useQuietThreadShells } from "~/state/entities";
-import { buildThreadRouteParams, isThreadRoutePathname } from "~/threadRoutes";
+import { isThreadRoutePathname } from "~/threadRoutes";
 import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
@@ -115,7 +115,7 @@ function ReviewControls({
     );
   });
   const following = nextDecision(remaining, session.id, closed);
-  const settle = () => {
+  const markReviewed = () => {
     if (
       !valid ||
       session !== useReviewSession.getState().session ||
@@ -157,7 +157,7 @@ function ReviewControls({
       const draft = drafts.getComposerDraft(ref);
       if (draft?.prompt?.trim() || composerDraftHasNonPromptContent(draft)) return;
     }
-    settle();
+    markReviewed();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- advance the router once for a live acknowledgement in the visible review, never from an inactive panel.
   useEffect(() => {
@@ -241,138 +241,129 @@ function ReviewControls({
     const frame = requestAnimationFrame(() => focusDiscussion());
     return () => cancelAnimationFrame(frame);
   }, [focusRequest]);
-  if (!valid) return null;
-  if (parent)
-    return (
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
-        <span className="truncate text-xs text-secondary-label">
-          {team.config.name} · <T>Review</T>
-        </span>
-        <SendDecision {...{ team, session, current, thread, messages }} />
-      </div>
-    );
+  if (!valid || Boolean(parent) !== sideVisible) return null;
   const previous = remaining[index - 1];
   const next = remaining[index + 1];
   return (
     <section
       aria-label={gt`Active review`}
-      className="@container/review shrink-0 border-b bg-card/60"
+      data-side-review={parent ? "" : undefined}
+      className={cn(
+        "flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]",
+        parent && "@container/review border-b px-2 py-1.5",
+      )}
     >
-      <div className="mx-auto grid max-w-4xl gap-2 px-4 py-3 @xl/review:px-6">
-        <div className="flex flex-wrap items-center gap-1">
-          <Popover open={picker} onOpenChange={pick}>
-            <PopoverTrigger
-              render={<Button variant="ghost" size="xs" />}
-              aria-label={gt`Browse review queue`}
-            >
-              <span className="flex min-w-0 items-center gap-1.5 text-info-foreground">
-                <span className="max-w-32 truncate">{team.config.name}</span>
-                <span aria-hidden>·</span>
-                <span>{gt`Review ${{ position: index + 1 }} of ${{ count: remaining.length }}`}</span>
-                <ChevronDownIcon className="size-3" />
-              </span>
-            </PopoverTrigger>
-            <PopoverPopup align="start" className="w-88">
-              <div className="grid max-h-80 gap-1 overflow-y-auto">
-                {remaining.map((d, i) => (
-                  <button
-                    type="button"
-                    key={d.id}
-                    className={cn(
-                      "flex items-baseline gap-3 rounded-md p-2 text-left text-sm hover:bg-accent",
-                      i === index && "bg-accent",
-                    )}
-                    onClick={() => {
-                      pick(false);
-                      begin(team, d);
-                    }}
-                  >
-                    <span className="text-xs text-secondary-label tabular-nums">{i + 1}</span>
-                    <span>{d.question}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="mt-2 flex items-center gap-2 border-t pt-3 text-xs">
-                <input
-                  type="checkbox"
-                  checked={automatic}
-                  onChange={(e) => setAutomatic(e.target.checked)}
-                />
-                <T>Advance when the agent clears a decision</T>
-              </label>
-            </PopoverPopup>
-          </Popover>
-          <Button
-            variant="ghost-muted"
-            size="icon-xs"
-            aria-label={gt`Previous decision`}
-            disabled={!previous}
-            onClick={() => {
-              if (previous) begin(team, previous);
-            }}
-          >
-            <ChevronLeftIcon />
-          </Button>
-          <Button
-            variant="ghost-muted"
-            size="icon-xs"
-            aria-label={gt`Next decision`}
-            disabled={!next}
-            onClick={() => {
-              if (next) begin(team, next);
-            }}
-          >
-            <ChevronRightIcon />
-          </Button>
-          <div className="ms-auto flex items-center gap-1.5">
-            {sideVisible ? null : current.viaLead || session.discussion ? (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={opening || !openDraft}
-                onClick={discuss}
+      {parent ? (
+        <div className="me-auto flex min-w-0 items-center gap-1.5 px-1 text-xs font-medium">
+          <MessagesSquareIcon
+            className="size-3.5 shrink-0 text-secondary-label"
+            aria-label={gt`Side chat`}
+          />
+          <span className="truncate">{current.target.title}</span>
+        </div>
+      ) : null}
+      <Button
+        variant="ghost-muted"
+        size="icon-xs"
+        aria-label={gt`Previous decision`}
+        disabled={!previous}
+        onClick={() => {
+          if (previous) begin(team, previous);
+        }}
+      >
+        <ChevronLeftIcon />
+      </Button>
+      <Popover open={picker} onOpenChange={pick}>
+        <PopoverTrigger
+          render={<Button variant="ghost" size="xs" />}
+          aria-label={gt`Browse review queue`}
+        >
+          <span className="tabular-nums" aria-live="polite">
+            <span className="@max-[30rem]/review:sr-only">
+              <T>Review</T>{" "}
+            </span>
+            {index + 1} / {remaining.length}
+          </span>
+          <ChevronDownIcon className="size-3" />
+        </PopoverTrigger>
+        <PopoverPopup align="start" className="w-88">
+          <div className="grid max-h-80 gap-1 overflow-y-auto">
+            {remaining.map((d, i) => (
+              <button
+                type="button"
+                key={d.id}
+                className={cn(
+                  "flex items-baseline gap-3 rounded-md p-2 text-left text-sm hover:bg-accent",
+                  i === index && "bg-accent",
+                )}
+                onClick={() => {
+                  pick(false);
+                  begin(team, d);
+                }}
               >
-                <MessagesSquareIcon />
-                {opening ? gt`Opening side chat…` : gt`Discuss in side chat`}
-              </Button>
-            ) : (
-              <SendDecision {...{ team, session, current, thread, messages }} />
-            )}
-            <Button size="xs" variant="default" aria-label={gt`Settle decision`} onClick={settle}>
-              <CheckIcon />
-              <T>Settle</T>
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`Leave review`}
-              onClick={leaveReview}
-            >
-              <XIcon />
-            </Button>
+                <span className="text-xs text-secondary-label tabular-nums">{i + 1}</span>
+                <span>{d.question}</span>
+              </button>
+            ))}
           </div>
-        </div>
-        <div className="min-w-0 ps-1.5">
-          <h2 className="text-lg font-medium tracking-tight text-pretty" aria-live="polite">
-            {current.question}
-          </h2>
-          {current.note || current.related.length ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary-label">
-              <span>{current.note}</span>
-              {current.related.map(({ thread: t, label }) => (
-                <Link
-                  key={shellKey(t)}
-                  to="/$environmentId/$threadId"
-                  params={buildThreadRouteParams(scopeThreadRef(t.environmentId, t.id))}
-                  className="text-xs text-info-foreground hover:underline"
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
+          <label className="mt-2 flex items-center gap-2 border-t pt-3 text-xs">
+            <input
+              type="checkbox"
+              checked={automatic}
+              onChange={(e) => setAutomatic(e.target.checked)}
+            />
+            <T>Advance when the agent clears a decision</T>
+          </label>
+          {!parent && (current.viaLead || session.discussion) ? (
+            <Button
+              size="xs"
+              className="mt-2"
+              variant="outline"
+              disabled={opening || !openDraft}
+              onClick={() => {
+                pick(false);
+                discuss();
+              }}
+            >
+              <MessagesSquareIcon /> {opening ? gt`Opening side chat…` : gt`Discuss in side chat`}
+            </Button>
+          ) : !parent || thread.latestUserMessageAt ? (
+            <SendDecision {...{ team, session, current, thread, messages }} />
           ) : null}
-        </div>
-      </div>
+        </PopoverPopup>
+      </Popover>{" "}
+      <Button
+        variant="ghost-muted"
+        size="icon-xs"
+        aria-label={gt`Next decision`}
+        disabled={!next}
+        onClick={() => {
+          if (next) begin(team, next);
+        }}
+      >
+        <ChevronRightIcon />
+      </Button>
+      <Button
+        size="xs"
+        variant="outline"
+        className="ms-1.5"
+        aria-label={gt`Mark reviewed`}
+        aria-description={gt`Only this request will be marked reviewed.`}
+        onClick={markReviewed}
+      >
+        <CheckIcon />
+        <span className="@max-[22rem]/review:sr-only">
+          <T>Mark reviewed</T>
+        </span>
+      </Button>
+      <Button
+        size="icon-xs"
+        variant="ghost-muted"
+        aria-label={gt`Leave review`}
+        onClick={leaveReview}
+      >
+        <XIcon />
+      </Button>
     </section>
   );
 }

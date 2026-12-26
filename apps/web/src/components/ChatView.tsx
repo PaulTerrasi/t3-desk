@@ -4198,6 +4198,20 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const reviewStrip =
+    activeThreadRef && activeThreadShell && !poppedOut ? (
+      <ReviewStrip
+        thread={activeThreadShell}
+        messages={serverProjection?.messages ?? []}
+        runs={serverProjection?.runs ?? []}
+        parent={parentPanel?.hostRef ?? null}
+        focusComposer={focusComposerStable}
+        opening={sideChat.starting}
+        openDraft={
+          sideChat.available && sideChatDisabledReason === null ? sideChat.openDraft : null
+        }
+      />
+    ) : null;
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
@@ -4248,6 +4262,7 @@ export default function ChatView(props: ChatViewProps) {
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
+              review={reviewStrip}
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
@@ -4272,19 +4287,7 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
-        {activeThreadRef && activeThreadShell && !poppedOut ? (
-          <ReviewStrip
-            thread={activeThreadShell}
-            messages={serverProjection?.messages ?? []}
-            runs={serverProjection?.runs ?? []}
-            parent={parentPanel?.hostRef ?? null}
-            focusComposer={focusComposerStable}
-            opening={sideChat.starting}
-            openDraft={
-              sideChat.available && sideChatDisabledReason === null ? sideChat.openDraft : null
-            }
-          />
-        ) : null}
+        {embedded ? reviewStrip : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{

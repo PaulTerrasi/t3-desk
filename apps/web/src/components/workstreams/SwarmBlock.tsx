@@ -311,7 +311,7 @@ export function SwarmBlock({
                 className={cn(line, "ps-8 py-0.5 text-xs text-secondary-label")}
                 aria-expanded={history}
                 onClick={() => setHistory(!history)}
-              >{gt`${{ count: done.length }} settled`}</button>
+              >{gt`${{ count: done.length }} reviewed`}</button>
             ) : null}
             {history &&
               done.map((d) => (
