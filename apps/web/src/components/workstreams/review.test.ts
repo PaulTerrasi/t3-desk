@@ -11,7 +11,7 @@ import {
   shellKey,
   type Team,
 } from "./review";
-import { localPageUrl } from "./preferences";
+import { localPageUrl, localPageSandbox } from "./preferences";
 
 const env = EnvironmentId.make("local-lab");
 const group = { id: "garden", name: "Garden" };
@@ -245,4 +245,14 @@ it("limits local page settings to loopback without credentials or query strings"
     "//localhost/",
   ])
     expect(localPageUrl(url)).toBeNull();
+});
+
+it("preserves the origin only for a distinct local page", () => {
+  const origin = "http://localhost";
+  const allowed = "allow-scripts allow-same-origin";
+  expect(localPageSandbox("http://localhost:80/home", origin)).toBe("allow-scripts");
+  expect(localPageSandbox("http://localhost/tracker", origin)).toBe("allow-scripts");
+  expect(localPageSandbox("https://example.org/", origin)).toBe("allow-scripts");
+  expect(localPageSandbox("http://localhost:8101/home", origin)).toBe(allowed);
+  expect(localPageSandbox("http://127.0.0.1/tracker", "t3code://app")).toBe(allowed);
 });
