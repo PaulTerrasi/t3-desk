@@ -1375,11 +1375,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
+  const inboxContext = thread.group?.name ?? props.projectDisplayName;
+  const inboxMachine = props.multipleEnvironments ? props.environmentLabel : null;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: pendingSync ? gt`Pending` : (action?.label ?? topStatus?.label ?? null),
     projectDisplayName: inbox
-      ? [thread.group?.name, props.projectDisplayName, modelLabel].filter(Boolean).join(", ")
+      ? [thread.group?.name, props.projectDisplayName, inboxMachine, modelLabel]
+          .filter(Boolean)
+          .join(", ")
       : props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -2230,7 +2234,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   </>
                 ) : null}
                 <span className="min-w-0 flex-1 truncate" dir="auto">
-                  {thread.group?.name ?? props.projectDisplayName ?? props.environmentLabel}
+                  {inboxMachine && inboxContext ? (
+                    <>
+                      <bdi>{inboxContext}</bdi> · <bdi>{inboxMachine}</bdi>
+                    </>
+                  ) : (
+                    (inboxContext ?? props.environmentLabel)
+                  )}
                 </span>
                 {prBadge}
                 {shows("agents") ? (

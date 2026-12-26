@@ -1586,6 +1586,67 @@ describe("sidebar thread card layout", () => {
 });
 
 describe("sidebar thread group collapse", () => {
+  it("keeps one approval in Inbox while five group members work, even with the group closed", async () => {
+    await using _viewport = await useDesktopViewport();
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
+      sidebarWorkingShelfEnabled: true,
+    });
+    for (const [key, value] of [
+      ["t3code:desk:inbox:v1", "false"],
+      ["t3code:sidebar:collapsed-groups", "[]"],
+      ["t3code:sidebar:working-expanded", "true"],
+    ] as const) {
+      const previous = window.localStorage.getItem(key);
+      stack.defer(() =>
+        previous === null
+          ? window.localStorage.removeItem(key)
+          : window.localStorage.setItem(key, previous),
+      );
+      window.localStorage.setItem(key, value);
+    }
+    const proj = project("example");
+    const threads = Array.from({ length: 6 }, (_, n) =>
+      makeThreadFixture({
+        id: ThreadId.make("mixed-" + n),
+        title: n === 0 ? "Caption" : "Run " + n,
+        projectId: proj.id,
+        environmentId: proj.environmentId,
+        group: { id: "mixed", name: "Maps" },
+        remoteWorking: true,
+        hasPendingApprovals: n === 0,
+      }),
+    );
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([proj.environmentId]));
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const heading = (section: string) =>
+      screen.container.querySelector<HTMLButtonElement>(
+        `button[data-sidebar-row="group:${section}:mixed"]`,
+      )!;
+    expect(heading("active").textContent).toContain("1 here · 5 working");
+    await userEvent.click(heading("active"));
+    await expect.element(heading("working")).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(screen.getByRole("button", { name: /^Inbox\s*1$/ }));
+    const needs = screen.container.querySelectorAll('[data-inbox-section="needs"]');
+    expect(needs).toHaveLength(1);
+    expect(needs[0]?.textContent).toContain("Caption");
+    expect(needs[0]?.textContent).toContain("Review request");
+    await userEvent.click(screen.getByRole("button", { name: "All threads" }));
+    await expect.element(heading("active")).toHaveAttribute("aria-expanded", "false");
+    await expect.element(heading("working")).toHaveAttribute("aria-expanded", "true");
+  });
+
   // regression: #51884 toggling a group in Snoozed collapsed the same group in Active above it
   it("expands a group in Snoozed without collapsing it in Active", async () => {
     using stack = new DisposableStack();

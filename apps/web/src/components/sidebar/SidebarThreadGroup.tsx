@@ -351,7 +351,7 @@ export function SidebarThreadGroup(props: {
       ref={setNodeRef}
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
-        "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        "group/thread-group @container/desk-group relative flex h-9 shrink-0 list-none items-center pt-1",
         props.tint &&
           cn(
             "isolate before:absolute before:inset-x-0 before:top-1 before:bottom-0 before:-z-10 before:rounded-t-md",
@@ -451,7 +451,10 @@ export function SidebarThreadGroup(props: {
             </>
           ) : props.workingCount > 0 ? (
             <span className="shrink-0 whitespace-nowrap">
-              {gt`${{ count: members.length }} here · ${{ working: props.workingCount }} working`}
+              <span className="@max-[15rem]/desk-group:sr-only">
+                {gt`${{ count: members.length }} here`} ·{" "}
+              </span>
+              {gt`${{ working: props.workingCount }} working`}
             </span>
           ) : (
             <>
