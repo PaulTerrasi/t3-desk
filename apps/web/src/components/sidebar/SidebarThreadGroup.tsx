@@ -422,11 +422,6 @@ export function SidebarThreadGroup(props: {
         >
           {group.name}
         </SharedTooltipTrigger>
-        {props.workingCount > 0 ? (
-          <span className="shrink-0 text-xs font-normal text-secondary-label tabular-nums">
-            {gt`+${{ count: props.workingCount }} working`}
-          </span>
-        ) : null}
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
             <ClockIcon className="size-3" />
@@ -454,6 +449,10 @@ export function SidebarThreadGroup(props: {
               />
               <span className="sr-only">{status.label}</span>
             </>
+          ) : props.workingCount > 0 ? (
+            <span className="shrink-0 whitespace-nowrap">
+              {gt`${{ count: members.length }} here · ${{ working: props.workingCount }} working`}
+            </span>
           ) : (
             <>
               {members.length}

@@ -920,6 +920,7 @@ type SidebarThreadRowProps = {
   // Read at click time; a prop would re-render every row on entering or leaving a thread route.
   readOpensPullRequestsInRightPanel: () => boolean;
   jumpLabel: string | null;
+  multipleEnvironments?: boolean;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
   project: EnvironmentProject | null;
@@ -1861,7 +1862,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         },
   );
   const middleFolds = resolvedLines.middle === null;
-  const bottomFolds = resolvedLines.bottom === null;
+  const outlineAction =
+    variant === "outline" && props.section !== "snoozed" && props.section !== "settled"
+      ? action
+      : null;
+  const bottomFolds = !outlineAction && resolvedLines.bottom === null;
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
@@ -1884,7 +1889,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
       )}
     >
-      {renderLine("bottom", tokensFor("bottom"))}
+      {outlineAction ? (
+        <span
+          className={cn("inline-flex shrink-0 items-center gap-1 font-medium", outlineAction.color)}
+        >
+          <outlineAction.Icon aria-hidden className="size-3.5" />
+          {outlineAction.label}
+        </span>
+      ) : null}
+      {renderLine(
+        "bottom",
+        outlineAction && !props.multipleEnvironments
+          ? tokensFor("bottom").filter((token) => token.id !== "environment")
+          : tokensFor("bottom"),
+      )}
     </div>
   );
   const titleLineItems = renderLine("middle", tokensFor("middle"));
@@ -2094,15 +2112,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     </span>
                   ) : inbox ? (
                     <span className="text-xs @max-[13rem]/desk-row:hidden">{activityTime}</span>
-                  ) : outline && action ? (
-                    <span className={cn("text-xs font-medium", action.color)}>
-                      <action.Icon
-                        aria-label={action.label}
-                        className="hidden size-4 @max-[14rem]/desk-row:block"
-                      />
-                      <span className="@max-[14rem]/desk-row:hidden">{action.label}</span>
-                    </span>
-                  ) : (inFolder || isWokeStatus) && topStatus ? (
+                  ) : outlineAction ? null : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
                     <span
