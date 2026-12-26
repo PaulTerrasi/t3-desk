@@ -6,12 +6,15 @@ import { isElectron } from "~/env";
 import { SidebarInset } from "../ui/sidebar";
 import { Button } from "../ui/button";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { useWorkstreams, localPageUrl } from "./preferences";
+import { useWorkstreams, useLimitProfile, localPageUrl } from "./preferences";
 
 export function LocalPage({ page }: { page: "home" | "tracker" }) {
   const gt = useGT();
   const back = usePreviousUtilityPage();
   const [config, save] = useWorkstreams();
+  const [profile, chooseProfile] = useLimitProfile();
+  const [choice, choose] = useState(profile);
+  const changed = page === "tracker" && choice !== profile;
   const url = localPageUrl(config[page]);
   const title = page === "home" ? gt`Home` : gt`Token tracker`;
   const [editing, setEditing] = useState(false);
@@ -47,6 +50,7 @@ export function LocalPage({ page }: { page: "home" | "tracker" }) {
             variant="ghost-muted"
             aria-label={gt`Local page settings`}
             onClick={() => {
+              choose(profile);
               setInput(config[page]);
               setEditing(!editing);
             }}
@@ -62,6 +66,7 @@ export function LocalPage({ page }: { page: "home" | "tracker" }) {
             onSubmit={(e) => {
               e.preventDefault();
               if (input.trim() && !next) return;
+              if (changed) chooseProfile(choice);
               save((prev) => ({ ...prev, [page]: next ?? "" }));
               setEditing(false);
             }}
@@ -83,6 +88,25 @@ export function LocalPage({ page }: { page: "home" | "tracker" }) {
                 onChange={(e) => setInput(e.currentTarget.value)}
               />
             </label>
+            {page === "tracker" ? (
+              <label className="grid gap-2 text-sm">
+                <T>Usage indicators on this Mac</T>
+                <select
+                  className="w-full rounded-md border bg-card px-3 py-2 text-sm text-foreground"
+                  value={choice}
+                  onChange={(e) =>
+                    choose(e.currentTarget.value === "cursor" ? "cursor" : "personal")
+                  }
+                >
+                  <option value="personal">
+                    <T>Claude, Astra, Antigravity</T>
+                  </option>
+                  <option value="cursor">
+                    <T>Claude, Astra, Grok, Other (Cursor)</T>
+                  </option>
+                </select>
+              </label>
+            ) : null}
             {input.trim() && !next ? (
               <p role="alert" className="text-sm text-error-foreground">
                 <T>
@@ -97,8 +121,8 @@ export function LocalPage({ page }: { page: "home" | "tracker" }) {
                   <T>Cancel</T>
                 </Button>
               ) : null}
-              <Button type="submit" disabled={!next && (!!input.trim() || !url)}>
-                {next ? gt`Save and open` : gt`Remove address`}
+              <Button type="submit" disabled={!next && (!!input.trim() || (!url && !changed))}>
+                {next ? gt`Save and open` : url ? gt`Remove address` : gt`Save`}
               </Button>
             </div>
           </form>

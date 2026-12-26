@@ -58,3 +58,9 @@ const deliveries = Schema.Array(
 const noDeliveries: typeof deliveries.Type = [];
 export const useDeliveries = () =>
   useLocalStorage("t3code:desk:delivered:v2", noDeliveries, deliveries);
+
+// Kept local to each installation. This preference never changes T3's providers.
+const limitProfile = Schema.Literals(["personal", "cursor"]);
+const defaultLimits: typeof limitProfile.Type = "personal";
+export const useLimitProfile = () =>
+  useLocalStorage("t3code:desk:limit-profile:v1", defaultLimits, limitProfile);

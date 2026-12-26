@@ -1,95 +1,105 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   collectLimitAccounts,
   planUsageWindows,
   type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 
-export const buckets = ["Claude", "Astra", "Grok", "Other"] as const;
-const [claude, astra, grok, other] = buckets;
-export type Bucket = (typeof buckets)[number];
-export type Reading = {
+const [claude, astra, antigravity, grok, other] = [
+  "Claude",
+  "Astra",
+  "Antigravity",
+  "Grok",
+  "Other",
+] as const;
+const personal = [claude, astra, antigravity] as const;
+const cursor = [claude, astra, grok, other] as const;
+type Bucket = (typeof personal | typeof cursor)[number];
+type Reading = {
   readonly key: string;
   readonly accountKey: string;
   readonly bucket: Bucket;
-  readonly driver: string;
-  readonly machine: string;
-  readonly account: string;
   readonly window: ServerProviderUsageWindow;
   readonly checkedAt: string;
-  readonly connected: boolean;
 };
 
-function bucketFor(driver: string, window: ServerProviderUsageWindow): Bucket {
-  if (driver === "claudeAgent" || driver === "anthropic") return claude;
-  // The release calls its Grok Build driver "cursor". Older snapshots use "grok".
-  if (driver === "cursor" || driver === "grok" || driver === "xai") return grok;
-  if (driver === "codex") {
-    // A model-specific allowance for another Codex model cannot constrain Astra.
-    return !window.modelIds?.length || window.modelIds.some((id) => /astra/i.test(id))
-      ? astra
-      : other;
+// "Other" means Cursor's third-party models. It is never a catch-all.
+function bucketFor(
+  driver: string,
+  window: ServerProviderUsageWindow,
+  split: boolean,
+): Bucket | null {
+  switch (driver) {
+    case "claudeAgent":
+    case "anthropic":
+      return claude;
+    case "cursor":
+      if (window.id === "apiPercentUsed") return other;
+      if (window.id === "autoPercentUsed") return grok;
+      // A legacy overall balance can't be divided into two allowances.
+      return !split && window.id === "totalPercentUsed" ? grok : null;
+    case "grok":
+    case "xai":
+      return grok;
+    case "antigravity":
+      return antigravity;
+    case "codex":
+      return !window.modelIds?.length || window.modelIds.some((id) => /astra/i.test(id))
+        ? astra
+        : null;
+    default:
+      return null;
   }
-  return other;
 }
 
-// Keep two reports from the same account on different machines distinct. Read cached
-// server snapshots only. This component never starts probes or requests sign-in.
-export function allowanceReadings(
+// Restrict the source before T3 merges duplicate reports. Never query a provider here.
+export function localReadings(
   entries: LimitPresentations,
-  offline: ReadonlySet<string> = new Set(),
+  host: EnvironmentId | null,
+  connected: boolean,
 ) {
+  if (host === null || !connected) return [];
+  const entry = entries.get(host);
+  const config = entry?.serverConfig;
+  if (!entry || !config) return [];
   const result: Reading[] = [];
-  for (const [id, entry] of entries) {
-    const machine = entry.entry.target.label;
-    const connected = !offline.has(id);
-    const config = entry.serverConfig;
-    if (!config) continue;
-    const add = (
-      group: string,
-      driver: string,
-      account: string,
-      checkedAt: string,
-      windows: readonly ServerProviderUsageWindow[],
-    ) => {
-      const plan = planUsageWindows(driver, windows);
-      const extraSpend =
-        driver === "claudeAgent" && plan.some((w) => w.id === "five_hour" || w.id === "seven_day");
-      for (const w of plan) {
-        if (extraSpend && w.id === "monthly_spend") continue;
+  const add = (
+    accountKey: string,
+    driver: string,
+    checkedAt: string,
+    windows: readonly ServerProviderUsageWindow[],
+  ) => {
+    const plan = planUsageWindows(driver, windows);
+    const hasClaudePlan =
+      driver === "claudeAgent" && plan.some((w) => w.id === "five_hour" || w.id === "seven_day");
+    const split =
+      driver === "cursor" &&
+      plan.some((w) => w.id === "autoPercentUsed" || w.id === "apiPercentUsed");
+    for (const w of plan) {
+      if (hasClaudePlan && w.id === "monthly_spend") continue;
+      const bucket = bucketFor(driver, w, split);
+      if (bucket)
         result.push({
-          key: JSON.stringify([id, group, w.id]),
-          accountKey: JSON.stringify([id, group]),
-          bucket: bucketFor(driver, w),
-          driver,
-          machine,
-          account,
+          key: JSON.stringify([accountKey, w.id]),
+          accountKey,
+          bucket,
           window: w,
           checkedAt,
-          connected,
         });
-      }
-    };
-    const accounts = collectLimitAccounts(new Map([[id, entry]]));
-    for (const a of accounts) {
-      add(
-        a.key,
-        a.driver,
-        a.displayName || a.sourceLabel || a.plan || a.driver,
-        a.limits.checkedAt,
-        a.limits.windows,
-      );
     }
-    // HTTP sources can supply their own windows even for drivers without native limits.
-    for (const source of config.usageLimitSources ?? []) {
-      if (source.kind !== "http" || source.error) continue;
-      for (const a of source.quotaAccounts ?? []) {
-        const driver =
-          config.providers.find((p) => p.instanceId === a.providerInstanceId)?.driver ??
-          a.providerInstanceId ??
-          "";
-        add(JSON.stringify([source.id, a.id]), driver, a.label, source.checkedAt, a.windows);
-      }
+  };
+  for (const a of collectLimitAccounts(new Map([[host, entry]]))) {
+    add(a.key, a.driver, a.limits.checkedAt, a.limits.windows);
+  }
+  for (const source of config.usageLimitSources ?? []) {
+    if (source.kind !== "http" || source.error) continue;
+    for (const a of source.quotaAccounts ?? []) {
+      const driver =
+        config.providers.find((p) => p.instanceId === a.providerInstanceId)?.driver ??
+        a.providerInstanceId ??
+        "";
+      add(JSON.stringify([source.id, a.id]), driver, source.checkedAt, a.windows);
     }
   }
   return result;
@@ -101,7 +111,6 @@ export function availableAt(reading: Reading, now: number) {
   const age = now - checked;
   // A passed reset is unknown until observed again. Don't infer a full allowance.
   if (
-    !reading.connected ||
     !Number.isFinite(age) ||
     age > 30 * 60000 ||
     age < -2 * 60000 ||
@@ -115,28 +124,46 @@ export function availableAt(reading: Reading, now: number) {
 }
 
 const windowOrder = { session: 0, weekly: 1, monthly: 2, other: 3 };
-
-export function allowanceSummary(readings: readonly Reading[], now: number) {
+export function allowanceSummary(
+  readings: readonly Reading[],
+  now: number,
+  profile: "personal" | "cursor" = "personal",
+) {
+  const buckets: readonly Bucket[] = profile === "cursor" ? cursor : personal;
   return buckets.map((bucket) => {
-    const rows = readings
+    const candidates = readings
       .filter((r) => r.bucket === bucket)
       .map((r) => ({ ...r, left: availableAt(r, now) }))
       .sort(
         (a, b) =>
-          a.machine.localeCompare(b.machine) ||
-          a.account.localeCompare(b.account) ||
-          a.accountKey.localeCompare(b.accountKey) ||
-          windowOrder[a.window.kind] - windowOrder[b.window.kind] ||
-          a.key.localeCompare(b.key),
+          (a.left ?? Infinity) - (b.left ?? Infinity) || a.accountKey.localeCompare(b.accountKey),
       );
-    const valid = rows.flatMap((r) => (r.left === null ? [] : [r.left]));
-    return {
-      bucket,
-      rows,
-      minimum: valid.length ? Math.min(...valid) : null,
-      partial: valid.length > 0 && valid.length !== rows.length,
-    };
+    // The popover only explains the number shown in the strip.
+    const limiting = candidates[0];
+    const rows = limiting
+      ? candidates
+          .filter((r) => r.accountKey === limiting.accountKey)
+          .sort(
+            (a, b) =>
+              windowOrder[a.window.kind] - windowOrder[b.window.kind] || a.key.localeCompare(b.key),
+          )
+      : [];
+    return { bucket, rows, minimum: limiting?.left ?? null };
   });
+}
+
+export function urgency(n: number | null) {
+  return n === null ? "unknown" : n <= 10 ? "critical" : n <= 20 ? "low" : "normal";
+}
+
+export function resetDistance(resetsAt: string | undefined, now: number) {
+  if (!resetsAt) return null;
+  const minutes = Math.ceil((Date.parse(resetsAt) - now) / 60000);
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`;
+  return hours % 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${Math.floor(hours / 24)}d`;
 }
 
 export function formatRemaining(n: number | null) {
