@@ -119,7 +119,7 @@ function RemainingRing({ left }: { left: number | null }) {
       stroke="currentColor"
       strokeWidth="2.25"
       className={cn(
-        "size-5 shrink-0 @max-[18rem]/usage:size-4",
+        "size-5 shrink-0 @max-[18rem]/usage:size-4 @max-[14.5rem]/usage:size-3.5",
         left === null
           ? "text-secondary-label"
           : left <= 10
@@ -159,11 +159,11 @@ function LimitButton({ summary }: { summary: Summary }) {
         render={
           <button
             type="button"
-            className="min-w-0 flex items-center justify-center gap-1.5 rounded-md px-0.5 py-1.5 @max-[18rem]/usage:gap-1 text-2xs hover:bg-sidebar-row-hover aria-expanded:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            className="min-w-0 flex items-center justify-center rounded-md px-0.5 py-1.5 @max-[14.5rem]/usage:px-0 @max-[14.5rem]/usage:py-1 text-2xs hover:bg-sidebar-row-hover aria-expanded:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
       >
-        <span className="grid min-w-0 grid-cols-[auto_1fr] items-center gap-x-1.5 text-left leading-3.5 @max-[18rem]/usage:gap-x-1 @max-[16rem]/usage:justify-items-center">
+        <span className="grid min-w-0 grid-cols-[auto_1fr] items-center gap-x-1.5 text-left leading-3.5 @max-[18rem]/usage:gap-x-1 @max-[16rem]/usage:justify-items-center @max-[14.5rem]/usage:flex @max-[14.5rem]/usage:flex-col">
           <span className="row-span-2 @max-[16rem]/usage:row-span-1 @max-[16rem]/usage:row-start-2">
             <RemainingRing left={minimum} />
           </span>
