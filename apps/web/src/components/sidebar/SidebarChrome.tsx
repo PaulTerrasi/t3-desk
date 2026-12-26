@@ -2,6 +2,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
+  HouseIcon,
   SettingsIcon,
   GiftIcon,
 } from "lucide-react";
@@ -45,6 +46,7 @@ import {
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
+import { AllowanceStrip } from "../workstreams/AllowanceStrip";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -337,10 +339,17 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
+          {!isMobile ? (
+            <SidebarUtilityItem
+              icon={<HouseIcon />}
+              label={gt`Home`}
+              onClick={() => void navigate({ to: "/home" })}
+            />
+          ) : null}
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
               icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
+              label={isMobile ? gt`Usage` : gt`Token tracker`}
               onClick={handleUsageClick}
             />
           ) : null}
@@ -380,6 +389,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
+      <AllowanceStrip />
       <div className={cn(isElectron && "drag-region")}>
         <SidebarUtilityMenu />
       </div>
