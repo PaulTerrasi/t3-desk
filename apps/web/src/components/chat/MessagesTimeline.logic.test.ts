@@ -2057,9 +2057,10 @@ describe("v2 run and attempt history", () => {
   });
 
   it.each([
-    [false, "interrupted", 5, "You stopped after 5s"],
+    [true, "interrupted", 5, "Stopped after 5s"],
+    [false, "interrupted", 5, "Interrupted after 5s"],
     // The turn runs until its stop lands; a background command that finished later adds nothing.
-    [false, "completed", 9, "You stopped after 5s"],
+    [false, "completed", 9, "Interrupted after 5s"],
     // A restart cancels the command without a stop event.
     [false, "cancelled", 7, "Worked for 7s"],
   ] as const)(

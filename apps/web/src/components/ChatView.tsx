@@ -435,6 +435,7 @@ import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullReq
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
+import { CirclePauseIcon } from "lucide-react";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
@@ -3244,6 +3245,30 @@ export default function ChatView(props: ChatViewProps) {
             ),
           ]
         : [];
+    const interruptionItems: ComposerBannerStackItem[] =
+      serverThreadShell &&
+      serverLatestRun?.status === "interrupted" &&
+      serverThreadShell.source.latestRunId === serverLatestRun.runId &&
+      !serverThreadShell.source.latestRunStopRequested &&
+      !serverRuntime?.lastError &&
+      !isProviderSubagent &&
+      canRunThreadCommand &&
+      !composerSendHeld &&
+      !hasHeldQueuedRuns &&
+      missingWorkspace === null &&
+      !limitRecoveryBanner
+        ? [
+            {
+              id: "interrupted-run",
+              variant: "warning",
+              icon: <CirclePauseIcon />,
+              title: gt`Run interrupted`,
+              description: canResume
+                ? gt`The last reply may be incomplete. Resume or add instructions below.`
+                : gt`The last reply may be incomplete. Send a message to continue.`,
+            },
+          ]
+        : [];
     const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
     const extensionStatusBanner = extensionStatusBannerItem(
       deriveProviderExtensionStatuses(serverProjection),
@@ -3268,6 +3293,7 @@ export default function ChatView(props: ChatViewProps) {
       return [
         ...feedbackBannerItems,
         ...fallbackItems,
+        ...interruptionItems,
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
@@ -3281,6 +3307,7 @@ export default function ChatView(props: ChatViewProps) {
     return [
       ...feedbackBannerItems,
       ...fallbackItems,
+      ...interruptionItems,
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
