@@ -21,8 +21,8 @@ import { useLimitProfile } from "./preferences";
 type Summary = ReturnType<typeof allowanceSummary>[number];
 const tone = {
   normal: "text-foreground",
-  low: "text-warning-foreground saturate-150",
-  critical: "text-error-foreground saturate-200",
+  low: "text-warning-foreground dark:saturate-150",
+  critical: "text-error-foreground dark:saturate-200",
   unknown: "text-secondary-label",
 };
 
@@ -38,7 +38,7 @@ function RemainingRing({ left, large = false }: { left: number | null; large?: b
         large
           ? "size-[4.5rem]"
           : "size-[1.375rem] shrink-0 @max-[19rem]/usage:size-[1.125rem] @max-[16rem]/usage:size-4 @max-[14.5rem]/usage:size-3.5",
-        left === null ? "text-secondary-label" : left > 20 && "text-foreground/75",
+        left === null ? "text-secondary-label" : urgency(left) === "normal" && "text-foreground/75",
       )}
     >
       <circle cx="10" cy="10" r="8" className={left === 0 ? "opacity-50" : "opacity-20"} />

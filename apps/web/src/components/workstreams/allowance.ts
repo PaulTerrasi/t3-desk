@@ -156,8 +156,14 @@ export function allowanceSummary(
   });
 }
 
+function displayedPercent(n: number) {
+  return Math.floor(n + 1e-8);
+}
+
 export function urgency(n: number | null) {
-  return n === null ? "unknown" : n <= 10 ? "critical" : n <= 20 ? "low" : "normal";
+  if (n === null) return "unknown";
+  const displayed = displayedPercent(n);
+  return displayed <= 10 ? "critical" : displayed <= 20 ? "low" : "normal";
 }
 
 export function resetDistance(resetsAt: string | undefined, now: number) {
@@ -173,5 +179,5 @@ export function resetDistance(resetsAt: string | undefined, now: number) {
 export function formatRemaining(n: number | null) {
   if (n === null) return "–";
   if (n > 0 && n < 1) return "<1%";
-  return `${Math.floor(n + 1e-8)}%`;
+  return `${displayedPercent(n)}%`;
 }

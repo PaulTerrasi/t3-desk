@@ -142,6 +142,7 @@ describe("remaining limits in the desktop sidebar", () => {
     expect(summary.rows.map((r) => r.window.kind)).toEqual(["weekly"]);
   });
   it("keeps the warning and urgent thresholds distinct from missing readings", () => {
+    expect([10.9, 20.9].map(urgency)).toEqual(["critical", "low"]);
     expect([null, 0, 1, 10, 11, 20, 21, 100].map(urgency)).toEqual([
       "unknown",
       "critical",
