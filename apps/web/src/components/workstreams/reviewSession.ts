@@ -9,11 +9,21 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { readThreadShell } from "~/state/entities";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
+import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
 import { buildThreadRouteParams, isThreadRoutePathname } from "~/threadRoutes";
 import type { Decision, Team } from "./review";
 
 export interface Session {
+  readonly request: {
+    readonly source: ScopedThreadRef;
+    readonly title: string;
+    readonly code: string;
+    readonly question: string;
+    readonly note: string;
+    readonly related: readonly { ref: ScopedThreadRef; label: string }[];
+  };
   readonly reviewKey: string;
   readonly id: string;
   readonly startedAt: number;
@@ -63,7 +73,42 @@ export function bindDiscussion(session: Session, ref: ScopedThreadRef) {
 
 // Only an explicit queue selection enters review. Links, back and forward never resume it.
 export const useReviewSession = create<{ session: Session | null }>(() => ({ session: null }));
-export const leaveReview = () => useReviewSession.setState({ session: null });
+function hideDiscussion() {
+  const { session } = useReviewSession.getState();
+  if (!session?.sideKey) return;
+  const panels = useRightPanelStore.getState();
+  const surface = selectActiveRightPanelSurface(panels.byThreadKey, session.target);
+  if (
+    surface?.kind === "thread" &&
+    scopedThreadKey(scopeThreadRef(session.target.environmentId, surface.threadId)) ===
+      session.sideKey
+  ) {
+    // Hide the panel without closing the tab, which would discard an unused side chat.
+    panels.close(session.target);
+  }
+}
+export function leaveReview() {
+  hideDiscussion();
+  useReviewSession.setState({ session: null });
+}
+
+// Keep the draft entirely user-authored. Quote the selected request on the first
+// explicit reply, since the fork inherits the worker's history, not the review thread.
+export function withReviewQuote(key: string | null, text: string) {
+  const session = useReviewSession.getState().session;
+  if (!session?.sideKey || session.sideKey !== key || session.localMessageId) return text;
+  const { source, title, code, question, note, related } = session.request;
+  const quote = [
+    `${formatThreadLink(source, title)} · ${code}`,
+    question,
+    note,
+    related.map(({ ref, label }) => formatThreadLink(ref, label)).join(" "),
+  ]
+    .filter(Boolean)
+    .map((line) => `> ${line}`)
+    .join("\n");
+  return `${quote}\n\n${text}`;
+}
 export function useReviewNavigation() {
   const router = useRouter();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe to router departures even when the previous conversation remains mounted.
@@ -87,7 +132,19 @@ export function useBeginReview() {
   const router = useRouter();
   return (team: Team, decision: Decision) => {
     const target = scopeThreadRef(decision.target.environmentId, decision.target.id);
+    if (useReviewSession.getState().session?.id !== decision.id) hideDiscussion();
     const session: Session = {
+      request: {
+        source: scopeThreadRef(team.review.environmentId, team.review.id),
+        title: team.review.title,
+        code: decision.code,
+        question: decision.question,
+        note: decision.note,
+        related: decision.related.map(({ thread, label }) => ({
+          ref: scopeThreadRef(thread.environmentId, thread.id),
+          label,
+        })),
+      },
       reviewKey: team.config.review,
       id: decision.id,
       target,

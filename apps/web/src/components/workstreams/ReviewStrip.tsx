@@ -21,12 +21,10 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
-import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { threadContextReference } from "~/lib/composerContextRecords";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { useAutomaticReview, useWorkstreams } from "./preferences";
 import { hasReceipt, nextDecision, shellKey, type Team } from "./review";
@@ -182,37 +180,12 @@ function ReviewControls({
       return;
     }
 
-    const records = new Map<string, ReturnType<typeof threadContextRecord>>();
-    const mention = (target: Thread) => {
-      const ref = scopeThreadRef(target.environmentId, target.id);
-      if (target.environmentId !== session.target.environmentId)
-        return formatThreadLink(ref, target.title);
-      const record = threadContextRecord(ref, target.title);
-      records.set(record.contextId, record);
-      return formatInlineContextReference(threadContextReference(record));
-    };
-    const topics = current.related.map(({ thread: t }) => mention(t)).join(" ");
-    const review = mention(team.review);
-    const lead = mention(team.lead);
-    const prompt = [
-      current.question,
-      current.note,
-      topics,
-      gt`When I decide, send my choice for ${{ id: current.code }} in ${{ review }} back to ${{ lead }} once.`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-    const accepted = openDraft(prompt + "\n\n", (ref) => {
-      if (
-        !isThreadRoutePathname(router.state.location.pathname, session.target) ||
-        !bindDiscussion(selected, ref)
-      )
-        return false;
-      useComposerDraftStore
-        .getState()
-        .addThreadContexts(ref, [...records.values()], { appendReference: false });
-      return true;
-    });
+    const accepted = openDraft(
+      "",
+      (ref) =>
+        isThreadRoutePathname(router.state.location.pathname, session.target) &&
+        bindDiscussion(selected, ref),
+    );
     if (accepted) useReviewSession.setState({ session: selected });
   };
   const openSelected = useEffectEvent(discuss);
@@ -241,129 +214,185 @@ function ReviewControls({
     const frame = requestAnimationFrame(() => focusDiscussion());
     return () => cancelAnimationFrame(frame);
   }, [focusRequest]);
-  if (!valid || Boolean(parent) !== sideVisible) return null;
+  const visible = !!valid && Boolean(parent) === sideVisible;
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    // Option-R can produce ® on a Mac. Match the physical key.
+    if (
+      !visible ||
+      !event.metaKey ||
+      !event.altKey ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.code !== "KeyR" ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      document.visibilityState !== "visible" ||
+      document.querySelector(
+        '[role="dialog"],[role="menu"],[data-slot="popover-popup"],[role="listbox"]',
+      ) ||
+      (event.target instanceof Element &&
+        event.target.closest(".xterm, .monaco-editor, .cm-editor")) ||
+      !isThreadRoutePathname(router.state.location.pathname, session.target)
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) markReviewed();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- intercept only the active review's shortcut, including inside its composer.
+  useEffect(() => {
+    if (!visible) return;
+    const handle = (event: KeyboardEvent) => onShortcut(event);
+    window.addEventListener("keydown", handle, true);
+    return () => window.removeEventListener("keydown", handle, true);
+  }, [visible]);
+  if (!visible) return null;
   const previous = remaining[index - 1];
   const next = remaining[index + 1];
   return (
     <section
       aria-label={gt`Active review`}
       data-side-review={parent ? "" : undefined}
+      data-opening-review={
+        !parent &&
+        openDraft &&
+        session.discussion &&
+        !session.sideKey &&
+        (session.discussion === "requested" || opening)
+          ? ""
+          : undefined
+      }
       className={cn(
-        "flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]",
-        parent && "@container/review border-b px-2 py-1.5",
+        "flex shrink-0 items-center gap-0.5",
+        !parent && "[-webkit-app-region:no-drag]",
+        parent &&
+          "drag-region @container/review h-[var(--workspace-topbar-height)] border-b bg-background px-4 wco:pr-(--workspace-native-controls-inset)",
+        parent && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
       )}
     >
       {parent ? (
-        <div className="me-auto flex min-w-0 items-center gap-1.5 px-1 text-xs font-medium">
-          <MessagesSquareIcon
-            className="size-3.5 shrink-0 text-secondary-label"
-            aria-label={gt`Side chat`}
-          />
+        <div className="me-auto flex min-w-0 items-center gap-2 px-1 text-sm font-medium">
+          <MessagesSquareIcon className="size-3.5 shrink-0 text-secondary-label" aria-hidden />
+          <span className="shrink-0 text-secondary-label">
+            <T>Side chat</T>
+          </span>
+          <span className="text-secondary-label" aria-hidden>
+            /
+          </span>
           <span className="truncate">{current.target.title}</span>
         </div>
       ) : null}
-      <Button
-        variant="ghost-muted"
-        size="icon-xs"
-        aria-label={gt`Previous decision`}
-        disabled={!previous}
-        onClick={() => {
-          if (previous) begin(team, previous);
-        }}
-      >
-        <ChevronLeftIcon />
-      </Button>
-      <Popover open={picker} onOpenChange={pick}>
-        <PopoverTrigger
-          render={<Button variant="ghost" size="xs" />}
-          aria-label={gt`Browse review queue`}
+      <div className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          aria-label={gt`Previous decision`}
+          disabled={!previous}
+          onClick={() => {
+            if (previous) begin(team, previous);
+          }}
         >
-          <span className="tabular-nums" aria-live="polite">
-            <span className="@max-[30rem]/review:sr-only">
-              <T>Review</T>{" "}
+          <ChevronLeftIcon />
+        </Button>
+        <Popover open={picker} onOpenChange={pick}>
+          <PopoverTrigger
+            render={<Button variant="ghost" size="xs" />}
+            aria-label={gt`Browse review queue`}
+          >
+            <span className="tabular-nums" aria-live="polite">
+              <span className="@max-[30rem]/review:sr-only">
+                <T>Review</T>{" "}
+              </span>
+              {index + 1} / {remaining.length}
             </span>
-            {index + 1} / {remaining.length}
-          </span>
-          <ChevronDownIcon className="size-3" />
-        </PopoverTrigger>
-        <PopoverPopup align="start" className="w-88">
-          <div className="grid max-h-80 gap-1 overflow-y-auto">
-            {remaining.map((d, i) => (
-              <button
-                type="button"
-                key={d.id}
-                className={cn(
-                  "flex items-baseline gap-3 rounded-md p-2 text-left text-sm hover:bg-accent",
-                  i === index && "bg-accent",
-                )}
+            <ChevronDownIcon className="size-3" />
+          </PopoverTrigger>
+          <PopoverPopup align="start" className="w-88">
+            <div className="grid max-h-80 gap-1 overflow-y-auto">
+              {remaining.map((d, i) => (
+                <button
+                  type="button"
+                  key={d.id}
+                  className={cn(
+                    "flex items-baseline gap-3 rounded-md p-2 text-left text-sm hover:bg-accent",
+                    i === index && "bg-accent",
+                  )}
+                  onClick={() => {
+                    pick(false);
+                    begin(team, d);
+                  }}
+                >
+                  <span className="text-xs text-secondary-label tabular-nums">{i + 1}</span>
+                  <span>{d.question}</span>
+                </button>
+              ))}
+            </div>
+            <label className="mt-2 flex items-center gap-2 border-t pt-3 text-xs">
+              <input
+                type="checkbox"
+                checked={automatic}
+                onChange={(e) => setAutomatic(e.target.checked)}
+              />
+              <T>Advance when the agent clears a decision</T>
+            </label>
+            {!parent && (current.viaLead || session.discussion) ? (
+              <Button
+                size="xs"
+                className="mt-2"
+                variant="outline"
+                disabled={opening || !openDraft}
                 onClick={() => {
                   pick(false);
-                  begin(team, d);
+                  discuss();
                 }}
               >
-                <span className="text-xs text-secondary-label tabular-nums">{i + 1}</span>
-                <span>{d.question}</span>
-              </button>
-            ))}
-          </div>
-          <label className="mt-2 flex items-center gap-2 border-t pt-3 text-xs">
-            <input
-              type="checkbox"
-              checked={automatic}
-              onChange={(e) => setAutomatic(e.target.checked)}
-            />
-            <T>Advance when the agent clears a decision</T>
-          </label>
-          {!parent && (current.viaLead || session.discussion) ? (
+                <MessagesSquareIcon /> {opening ? gt`Opening side chat…` : gt`Discuss in side chat`}
+              </Button>
+            ) : !parent || thread.latestUserMessageAt ? (
+              <SendDecision {...{ team, session, current, thread, messages }} />
+            ) : null}
+          </PopoverPopup>
+        </Popover>
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          aria-label={gt`Next decision`}
+          disabled={!next}
+          onClick={() => {
+            if (next) begin(team, next);
+          }}
+        >
+          <ChevronRightIcon />
+        </Button>
+        <SharedTooltipTrigger
+          label={gt`Mark reviewed · ⌥⌘R`}
+          side="bottom"
+          render={
             <Button
               size="xs"
-              className="mt-2"
               variant="outline"
-              disabled={opening || !openDraft}
-              onClick={() => {
-                pick(false);
-                discuss();
-              }}
+              className="ms-1.5"
+              aria-label={gt`Mark reviewed`}
+              aria-keyshortcuts="Alt+Meta+R"
+              aria-description={gt`Only this request will be marked reviewed. Option Command R.`}
+              onClick={markReviewed}
             >
-              <MessagesSquareIcon /> {opening ? gt`Opening side chat…` : gt`Discuss in side chat`}
+              <CheckIcon />
+              <span className="@max-[22rem]/review:sr-only">
+                <T>Mark reviewed</T>
+              </span>
             </Button>
-          ) : !parent || thread.latestUserMessageAt ? (
-            <SendDecision {...{ team, session, current, thread, messages }} />
-          ) : null}
-        </PopoverPopup>
-      </Popover>{" "}
-      <Button
-        variant="ghost-muted"
-        size="icon-xs"
-        aria-label={gt`Next decision`}
-        disabled={!next}
-        onClick={() => {
-          if (next) begin(team, next);
-        }}
-      >
-        <ChevronRightIcon />
-      </Button>
-      <Button
-        size="xs"
-        variant="outline"
-        className="ms-1.5"
-        aria-label={gt`Mark reviewed`}
-        aria-description={gt`Only this request will be marked reviewed.`}
-        onClick={markReviewed}
-      >
-        <CheckIcon />
-        <span className="@max-[22rem]/review:sr-only">
-          <T>Mark reviewed</T>
-        </span>
-      </Button>
-      <Button
-        size="icon-xs"
-        variant="ghost-muted"
-        aria-label={gt`Leave review`}
-        onClick={leaveReview}
-      >
-        <XIcon />
-      </Button>
+          }
+        />
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label={gt`Leave review`}
+          onClick={leaveReview}
+        >
+          <XIcon />
+        </Button>
+      </div>
     </section>
   );
 }
