@@ -1513,9 +1513,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
 
+  // Keep every group discoverable on first use. Remember a deliberate switch, never auto-switch.
   const [inboxSelected, setInboxSelected] = useLocalStorage(
     "t3code:desk:inbox:v1",
-    true,
+    false,
     Schema.Boolean,
   );
   const canShowInbox = !isMobile && !boringSidebarEnabled;
