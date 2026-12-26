@@ -245,6 +245,7 @@ export function useSidebarOutlines(input: {
 
 export function SidebarThreadGroup(props: {
   outline: Outline;
+  workingCount: number;
   canEdit: boolean;
   canSettle: boolean;
   canPin: boolean;
@@ -421,6 +422,11 @@ export function SidebarThreadGroup(props: {
         >
           {group.name}
         </SharedTooltipTrigger>
+        {props.workingCount > 0 ? (
+          <span className="shrink-0 text-xs font-normal text-secondary-label tabular-nums">
+            {gt`+${{ count: props.workingCount }} working`}
+          </span>
+        ) : null}
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
             <ClockIcon className="size-3" />
