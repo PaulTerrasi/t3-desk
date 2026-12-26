@@ -275,6 +275,7 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
+import { ReviewStrip } from "./workstreams/ReviewStrip";
 import { isInSideChatPane, type SideChatParentPanel } from "~/lib/sideChatPane";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
@@ -4271,6 +4272,17 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {activeThreadRef && activeThreadShell && !poppedOut ? (
+          <ReviewStrip
+            thread={activeThreadShell}
+            messages={serverProjection?.messages ?? []}
+            runs={serverProjection?.runs ?? []}
+            parent={parentPanel?.hostRef ?? null}
+            openDraft={
+              sideChat.available && sideChatDisabledReason === null ? sideChat.openDraft : null
+            }
+          />
+        ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{

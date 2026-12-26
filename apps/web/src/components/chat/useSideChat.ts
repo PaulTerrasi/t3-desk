@@ -44,7 +44,11 @@ export type SideChatMessage = Pick<
 };
 
 /** What a new side chat starts with: a message it sends, or a prompt left unsent in its composer. */
-type SideChatStart = { readonly message?: SideChatMessage; readonly draft?: string };
+type SideChatStart = {
+  readonly message?: SideChatMessage;
+  readonly draft?: string;
+  readonly onDraft?: (thread: ScopedThreadRef) => boolean;
+};
 
 /**
  * Starts side chats from `threadRef`, or offers none when it is null. `open` forks the thread,
@@ -212,7 +216,13 @@ export function useSideChat(input: {
     } else {
       const drafts = useComposerDraftStore.getState();
       if (modelSelection !== undefined) drafts.setModelSelection(targetRef, modelSelection);
-      if (draft !== undefined) drafts.setPrompt(targetRef, draft);
+      if (draft !== undefined) {
+        if (content.onDraft && !content.onDraft(targetRef)) {
+          discard();
+          return false;
+        }
+        drafts.setPrompt(targetRef, draft);
+      }
     }
     openPanel(() => useRightPanelStore.getState().openThread(threadRef, targetThreadId));
     return true;
@@ -228,10 +238,12 @@ export function useSideChat(input: {
   return {
     available: input.threadRef !== null,
     open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
-    openDraft: useStableCallback((draft: string) => {
-      if (!input.threadRef || pendingRef.current) return false;
-      void begin({ draft });
-      return true;
-    }),
+    openDraft: useStableCallback(
+      (draft: string, onDraft?: (thread: ScopedThreadRef) => boolean) => {
+        if (!input.threadRef || pendingRef.current) return false;
+        void begin({ draft, ...(onDraft ? { onDraft } : {}) });
+        return true;
+      },
+    ),
   };
 }
