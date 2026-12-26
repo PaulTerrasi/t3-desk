@@ -110,6 +110,40 @@ function LimitDetails({ summary, close }: { summary: Summary; close: () => void 
   );
 }
 
+function RemainingRing({ left }: { left: number | null }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      className={cn(
+        "size-5 shrink-0 @max-[18rem]/usage:size-4",
+        left === null
+          ? "text-secondary-label"
+          : left <= 10
+            ? "text-warning-foreground"
+            : "text-sidebar-foreground/80",
+      )}
+    >
+      <circle cx="10" cy="10" r="8" className="opacity-20" />
+      {left === null ? (
+        <path d="M 6 14 L 14 6" strokeWidth="1.5" />
+      ) : left > 0 ? (
+        <circle
+          cx="10"
+          cy="10"
+          r="8"
+          pathLength="100"
+          transform="rotate(-90 10 10)"
+          strokeDasharray={`${left} 100`}
+        />
+      ) : null}
+    </svg>
+  );
+}
+
 function LimitButton({ summary }: { summary: Summary }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -125,15 +159,20 @@ function LimitButton({ summary }: { summary: Summary }) {
         render={
           <button
             type="button"
-            className="min-w-0 flex flex-col gap-1 rounded-md px-1 py-1.5 text-2xs hover:bg-sidebar-row-hover aria-expanded:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            className="min-w-0 flex items-center justify-center gap-1.5 rounded-md px-0.5 py-1.5 @max-[18rem]/usage:gap-1 text-2xs hover:bg-sidebar-row-hover aria-expanded:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
       >
-        <span className="flex w-full items-baseline justify-between gap-x-0.5 @max-[19rem]:flex-col">
-          <span className="text-secondary-label">{bucket}</span>
+        <span className="grid min-w-0 grid-cols-[auto_1fr] items-center gap-x-1.5 text-left leading-3.5 @max-[18rem]/usage:gap-x-1 @max-[16rem]/usage:justify-items-center">
+          <span className="row-span-2 @max-[16rem]/usage:row-span-1 @max-[16rem]/usage:row-start-2">
+            <RemainingRing left={minimum} />
+          </span>
+          <span className="max-w-full truncate text-secondary-label @max-[16rem]/usage:col-span-2">
+            {bucket}
+          </span>
           <span
             className={cn(
-              "font-medium tabular-nums",
+              "text-xs font-medium leading-3.5 tabular-nums",
               minimum === null
                 ? "text-secondary-label"
                 : minimum <= 10
@@ -144,20 +183,6 @@ function LimitButton({ summary }: { summary: Summary }) {
             {left}
             {partial ? "*" : null}
           </span>
-        </span>
-        <span
-          aria-hidden
-          className="block h-1 w-full overflow-hidden rounded-xs bg-sidebar-foreground/12 [mask-image:repeating-linear-gradient(90deg,black_0,black_calc(10%_-_1px),transparent_calc(10%_-_1px),transparent_10%)]"
-        >
-          <span
-            className={cn(
-              "block h-full",
-              minimum !== null && minimum <= 10
-                ? "bg-warning-foreground"
-                : "bg-sidebar-foreground/55",
-            )}
-            style={{ width: `${minimum ?? 0}%` }}
-          />
         </span>
       </PopoverTrigger>
       <PopoverPopup side="top" align="start" padding="compact" className="w-[min(24rem,90vw)]">
@@ -179,7 +204,7 @@ function Limits() {
     <div
       role="group"
       aria-label={gt`Remaining plan limits`}
-      className="-mb-2 grid grid-cols-4 gap-0.5 border-t border-sidebar-border/70 px-1 pt-0.5 [-webkit-app-region:no-drag]"
+      className="@container/usage -mb-2 grid grid-cols-4 gap-0.5 border-t border-sidebar-border/70 px-1 pt-0.5 [-webkit-app-region:no-drag]"
     >
       {allowanceSummary(readings, now).map((summary) => (
         <LimitButton key={summary.bucket} summary={summary} />
