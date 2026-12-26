@@ -11,7 +11,7 @@ import type { SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
 import { ThreadGroupBranch } from "../sidebar/ThreadGroupBranch";
 import { cn } from "~/lib/utils";
 import { attentionReason, shortModel } from "../sidebar/attention";
-import { reasonStyle } from "../sidebar/reasonStyle";
+import { reasonStyle, reasonBadge } from "../sidebar/reasonStyle";
 import { toggleId, useCollapsedReview, useExpandedAgents } from "./preferences";
 import { type Team, shellKey } from "./review";
 import { leaveReview, useBeginReview, useReviewSession } from "./reviewSession";
@@ -58,7 +58,7 @@ export function SwarmBlock({
   const last = outline?.collapsed || outline?.members.at(-1) === review;
   const [folded, fold] = useCollapsedReview();
   const [expanded, expand] = useExpandedAgents();
-  const [showAll, setShowAll] = useState<boolean | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [history, setHistory] = useState(false);
   const session = useReviewSession((s) => s.session);
   const begin = useBeginReview();
@@ -66,12 +66,14 @@ export function SwarmBlock({
   const rosterOpen = expanded.includes(key);
   const { remaining, decisions, unavailable, closed, setClosed } = useReview(team);
   const done = decisions.filter((d) => closed.includes(d.id));
-  const roster = [lead, ...agents];
-  const busy = roster.filter(isThreadWorking).length;
   const reviewAttention = attentionReason(review);
   const reviewReason = reviewAttention ? reasonStyle(reviewAttention, gt) : null;
-  const expandedList = showAll ?? remaining.slice(3).some((d) => session?.id === d.id);
-  const visible = expandedList ? remaining : remaining.slice(0, 3);
+  // Preview the decision being discussed, even after jumping ahead in the thread.
+  const previewIndex = Math.max(
+    0,
+    remaining.findIndex((d) => session?.id === d.id),
+  );
+  const visible = showAll ? remaining : remaining.slice(previewIndex, previewIndex + 1);
   const menu = (e: MouseEvent, t: Thread) => {
     e.preventDefault();
     e.stopPropagation();
@@ -86,6 +88,7 @@ export function SwarmBlock({
     const reason = attentionReason(t);
     const status = reason ? reasonStyle(reason, gt) : null;
     const active = activeKey === shellKey(t) && !session;
+    const isLead = t === lead;
     const provider = providers
       .get(t.environmentId)
       ?.get(t.runtime?.providerInstanceId ?? t.modelSelection.instanceId);
@@ -99,48 +102,54 @@ export function SwarmBlock({
       <button
         type="button"
         key={shellKey(t)}
-        className={cn(line, "gap-1.5", active && "bg-sidebar-row-active")}
+        data-swarm-lead={isLead || undefined}
+        className={cn(
+          line,
+          "@container/desk-row gap-1.5 @max-[13rem]/team:gap-1 @max-[13rem]/team:px-1",
+          isLead && "min-h-8 font-medium",
+          isLead && status && "flex-wrap",
+          active && "bg-sidebar-row-active",
+        )}
         aria-current={active ? "page" : undefined}
         onClick={() => open(t)}
         onContextMenu={(e) => menu(e, t)}
       >
+        {isLead ? (
+          <span className="shrink-0 rounded bg-sidebar-foreground/8 px-1.5 py-0.5 text-xs font-semibold text-sidebar-foreground">
+            <T>Lead</T>
+          </span>
+        ) : null}
+        {status ? <span className={reasonBadge(status)}>{status.label}</span> : null}
+        <span
+          className={cn(
+            "min-w-0 flex-1",
+            isLead ? "line-clamp-2 wrap-anywhere @min-[14rem]/team:line-clamp-1" : "truncate",
+            isLead && status && "@max-[16rem]/team:order-last @max-[16rem]/team:basis-full",
+          )}
+        >
+          {t.title}
+        </span>
         {t.pinnedAt ? (
           <PinIcon
             aria-label={gt`Pinned`}
-            className="size-3 shrink-0 fill-current text-info-foreground"
+            className="size-3 shrink-0 fill-current text-info-foreground/80"
           />
         ) : null}
-        {status ? (
-          <span
-            className={cn(
-              "flex min-w-0 max-w-[46%] shrink-0 items-center gap-1 text-xs",
-              status.color,
-            )}
-          >
-            <status.Icon className="size-3.5 shrink-0" />
-            <span className="truncate">{status.label}</span>
-          </span>
-        ) : isThreadWorking(t) ? (
+        <span
+          className={cn(
+            "max-w-20 shrink-0 truncate text-2xs font-normal text-secondary-label",
+            status ? "@max-[18rem]/team:hidden" : "@max-[14rem]/team:hidden",
+          )}
+        >
+          {label}
+        </span>
+        {!status && isThreadWorking(t) ? (
           <span
             aria-label={gt`Working`}
             role="img"
             className="size-2 shrink-0 rounded-full border border-info-foreground bg-info-foreground/15"
           />
         ) : null}
-        <span className="min-w-0 flex-1 truncate">{t.title}</span>
-        {t === lead ? (
-          <span className="text-2xs font-medium text-info-foreground">
-            <T>Lead</T>
-          </span>
-        ) : null}
-        <span
-          className={cn(
-            "max-w-20 shrink-0 truncate text-2xs text-secondary-label",
-            status ? "@max-[18rem]/team:hidden" : "@max-[12rem]/team:hidden",
-          )}
-        >
-          {label}
-        </span>
       </button>
     );
   };
@@ -160,7 +169,7 @@ export function SwarmBlock({
       <ThreadGroupBranch last={last} active={outline?.active} compact />
       <div
         className={cn(
-          "sticky top-0 z-1 flex min-w-0 items-center rounded-md bg-sidebar surface-grain",
+          "group/swarm-title sticky top-0 z-1 flex min-w-0 items-center rounded-md bg-sidebar surface-grain",
           tint &&
             cn(
               "before:pointer-events-none before:absolute before:inset-0 before:-z-10",
@@ -172,20 +181,19 @@ export function SwarmBlock({
           type="button"
           data-sidebar-row={key}
           aria-label={gt`Open review thread for ${{ name: config.name }}`}
-
           className={cn(
             line,
-            "flex-1 h-7.5 ps-3 font-medium",
+            "h-7.5 flex-1 ps-3 font-medium @max-[14rem]/team:gap-1 @max-[14rem]/team:px-1",
             activeKey === key && !session && "bg-sidebar-row-hover",
           )}
           onClick={() => open(review)}
           onContextMenu={(e) => menu(e, review)}
         >
-          <NetworkIcon className="size-3.5 shrink-0 text-secondary-label @max-[12rem]/team:hidden" />
+          <NetworkIcon className="size-3.5 shrink-0 text-secondary-label @max-[14rem]/team:hidden" />
           <span className="truncate">{config.name}</span>
           {review.pinnedAt ? (
             <PinIcon
-              className="size-3 shrink-0 fill-current text-info-foreground"
+              className="size-3 shrink-0 fill-current text-info-foreground/80"
               aria-label={gt`Pinned review thread`}
             />
           ) : null}
@@ -201,7 +209,7 @@ export function SwarmBlock({
         <button
           className={cn(
             line,
-            "w-auto shrink-0 gap-1 pe-1 text-xs font-medium",
+            "w-auto shrink-0 gap-1 pe-1 text-xs font-medium @max-[14rem]/team:px-0.5",
             remaining.length > 0 && accent,
           )}
           type="button"
@@ -224,15 +232,16 @@ export function SwarmBlock({
         <button
           type="button"
           aria-label={gt`Review thread actions`}
-          className="shrink-0 rounded p-1 text-secondary-label hover:bg-sidebar-row-hover hover:text-foreground"
+          className="shrink-0 rounded p-1 text-secondary-label hover:bg-sidebar-row-hover hover:text-foreground not-any-pointer-coarse:opacity-0 group-hover/swarm-title:opacity-100 group-focus-within/swarm-title:opacity-100"
           onClick={(e) => menu(e, review)}
         >
           <EllipsisIcon className="size-4" />
         </button>
       </div>
-      <div className="ms-3">
+      <div className="ms-2.5">
+        {member(lead)}
         {queueOpen && (
-          <div className="min-w-0">
+          <div className="my-0.5 min-w-0 space-y-0.5">
             {visible.map((d, i) => {
               const selected = session?.id === d.id;
               return (
@@ -241,36 +250,26 @@ export function SwarmBlock({
                   key={d.id}
                   className={cn(
                     line,
-                    "items-start gap-1.5 pe-1.5",
+                    "items-start gap-2 px-2 py-2 leading-5",
                     selected
-                      ? "bg-info-foreground/15 text-foreground"
-                      : "text-sidebar-foreground/85",
+                      ? "bg-info-foreground/12 text-foreground"
+                      : "bg-sidebar-foreground/4 text-sidebar-foreground",
                   )}
                   aria-current={selected ? "step" : undefined}
                   onClick={() => begin(team, d)}
                 >
                   <span
                     className={cn(
-                      "w-3.5 shrink-0 text-center text-xs leading-4.5 tabular-nums",
+                      "w-4 shrink-0 text-center text-xs leading-5 tabular-nums",
                       selected ? accent : "text-secondary-label",
                     )}
                   >
-                    {i + 1}
+                    {(showAll ? i : previewIndex) + 1}
                   </span>
-                  <span className="line-clamp-2 min-w-0 break-words">{d.question}</span>
+                  <span className="line-clamp-3 min-w-0 wrap-anywhere">{d.question}</span>
                 </button>
               );
             })}
-            {remaining.length > 3 ? (
-              <button
-                type="button"
-                className={cn(line, "ps-8 py-0.5 text-xs text-secondary-label")}
-                aria-expanded={expandedList}
-                onClick={() => setShowAll(!expandedList)}
-              >
-                {expandedList ? gt`Show fewer` : gt`Show all ${{ count: remaining.length }}`}
-              </button>
-            ) : null}
             {unavailable ? (
               <button
                 type="button"
@@ -298,7 +297,6 @@ export function SwarmBlock({
                 <button
                   key={d.id}
                   type="button"
-
                   aria-label={gt`Reopen ${{ question: d.question }}`}
                   className={cn(line, "text-xs text-secondary-label")}
                   onClick={() => {
@@ -312,20 +310,41 @@ export function SwarmBlock({
               ))}
           </div>
         )}
-        <button
-          type="button"
-          aria-expanded={rosterOpen}
-          className={cn(line, "text-secondary-label")}
-          onClick={() => expand((prev) => toggleId(prev, key))}
-        >
-          <ChevronDownIcon className={cn("size-3.5", !rosterOpen && "-rotate-90")} />
-          <T>Agents</T>
-          <span className="ms-auto truncate text-xs tabular-nums">
-            {busy ? gt`${{ busy }} of ${{ count: roster.length }} working` : roster.length}
-          </span>
-        </button>
-        <div className="ms-4">
-          {roster
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1">
+          {agents.length ? (
+            <button
+              type="button"
+              aria-expanded={rosterOpen}
+              className={cn(
+                line,
+                "w-auto gap-1 px-1.5 text-xs text-secondary-label @max-[13rem]/team:px-0.5",
+              )}
+              onClick={() => expand((prev) => toggleId(prev, key))}
+            >
+              <ChevronDownIcon className={cn("size-3", !rosterOpen && "-rotate-90")} />
+              <T>Agents</T>
+              <span className="tabular-nums @max-[12rem]/team:sr-only">{agents.length}</span>
+            </button>
+          ) : null}
+          {queueOpen && remaining.length > 1 ? (
+            <button
+              type="button"
+              className={cn(
+                line,
+                "ms-auto w-auto gap-1 px-1.5 text-xs text-secondary-label hover:text-sidebar-foreground @max-[13rem]/team:px-0.5",
+              )}
+              aria-expanded={showAll}
+              onClick={() => setShowAll(!showAll)}
+            >
+              {showAll ? gt`Show fewer` : gt`Show all ${{ count: remaining.length }}`}
+              <ChevronDownIcon
+                className={cn("size-3 @max-[13rem]/team:hidden", showAll && "rotate-180")}
+              />
+            </button>
+          ) : null}
+        </div>
+        <div className="ms-4 @max-[13rem]/team:ms-1">
+          {agents
             .filter(
               (t) =>
                 rosterOpen ||

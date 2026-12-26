@@ -32,21 +32,20 @@ export function WorkstreamNav({ quick }: { quick: ReactNode }) {
       className="@container/workstream mx-1 mb-1 any-pointer-coarse:mt-5 flex items-center gap-0.5 border-b border-sidebar-border/70 pb-1.5 [-webkit-app-region:no-drag]"
       aria-label={gt`Workspace`}
     >
-      <Link to="/home" className={navItem}>
+      {quick}
+      <span className="ms-auto" />
+      <Link to="/home" aria-label={gt`Home`} className={navItem}>
         <HouseIcon className="size-3.5 shrink-0" />
-        <span className="truncate">
+        <span className="truncate @max-[17rem]/workstream:sr-only">
           <T>Home</T>
         </span>
       </Link>
-      <span className="ms-auto" />
-      {quick}
       <Button
         type="button"
         className="shrink-0"
         size="icon-xs"
         variant="ghost-muted"
         aria-label={gt`Manage workstreams`}
-
         onClick={() => setOpen(true)}
       >
         <Settings2Icon />

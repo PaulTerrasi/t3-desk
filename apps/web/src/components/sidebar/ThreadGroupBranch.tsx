@@ -16,7 +16,7 @@ export function ThreadGroupBranch({
       aria-hidden
       className={cn(
         "pointer-events-none absolute start-3 -top-px bottom-0 w-2 text-sidebar-foreground",
-        active ? "opacity-40" : "opacity-20",
+        active ? "opacity-20" : "opacity-12",
       )}
     >
       {last ? null : <span className="absolute inset-y-0 start-0 border-s border-current" />}

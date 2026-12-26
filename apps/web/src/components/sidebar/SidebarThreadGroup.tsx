@@ -405,7 +405,12 @@ export function SidebarThreadGroup(props: {
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />
-        {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
+        {group.icon ? (
+          <ThreadGroupIcon
+            icon={group.icon}
+            className="size-3.5 shrink-0 opacity-65 saturate-25 transition-opacity group-hover/thread-group:opacity-100 group-hover/thread-group:saturate-75"
+          />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <span
@@ -461,11 +466,11 @@ export function SidebarThreadGroup(props: {
               <>
                 {section === "active" || section === "pinned" ? (
                   collapsed ? (
-                    members.length === 1 ? (
-                      gt`1 thread`
-                    ) : (
-                      gt`${{ count: members.length }} threads`
-                    )
+                    <span className="sr-only">
+                      {members.length === 1
+                        ? gt`1 thread`
+                        : gt`${{ count: members.length }} threads`}
+                    </span>
                   ) : null
                 ) : (
                   <>

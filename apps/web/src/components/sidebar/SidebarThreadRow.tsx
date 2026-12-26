@@ -173,7 +173,7 @@ import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadGroupBranch } from "./ThreadGroupBranch";
 import { attentionReason, shortModel } from "./attention";
-import { reasonStyle } from "./reasonStyle";
+import { reasonStyle, reasonBadge } from "./reasonStyle";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -1532,7 +1532,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             type="button"
             aria-label={gt`Unpin thread`}
             onClick={handleUnpinClick}
-            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-info-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-info-foreground/80 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
         label={
@@ -1572,18 +1572,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
   // Components are created here rather than in itemNode, where the compiler cannot cache them:
   // a fresh element would re-render each one whenever the row does.
-  const projectFavicon = props.project ? (
-    <ProjectFavicon
-      project={props.project}
-      fallbackProjects={projectIconFallbacks}
-      className={cn(
-        "size-4 shrink-0",
-        variant === "outline" &&
-          variantAction === "unsettle" &&
-          `transition-opacity ${DIMMED_PROJECT_ICON_CLASS_NAME}`,
-      )}
-    />
-  ) : null;
+  const projectFavicon =
+    props.project && !props.compactGroup ? (
+      <ProjectFavicon
+        project={props.project}
+        fallbackProjects={projectIconFallbacks}
+        className={cn(
+          "size-4 shrink-0",
+          variant === "outline" &&
+            variantAction === "unsettle" &&
+            `transition-opacity ${DIMMED_PROJECT_ICON_CLASS_NAME}`,
+        )}
+      />
+    ) : null;
   const compactEnvironment =
     props.environmentLabel === null ? null : (
       <SharedTooltipTrigger
@@ -1719,7 +1720,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "agents":
         return (
           <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
-            {providerIcon}
+            {props.compactGroup ? null : providerIcon}
             <span
               className={cn(
                 "max-w-24 truncate text-xs font-normal text-sidebar-muted-foreground",
@@ -2031,7 +2032,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 : "contents"
             }
           >
-            {inFolder || !shows("projectIcon") ? null : (
+            {inFolder || props.compactGroup || !shows("projectIcon") ? null : (
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
@@ -2049,19 +2050,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             )}
             {compact && outlineAction ? (
-              <span
-                className={cn(
-                  "inline-flex max-w-[55%] shrink-0 items-center gap-1.5 text-xs font-medium",
-                  outlineAction.color,
-                )}
-              >
-                <outlineAction.Icon
-                  aria-hidden
-                  className="size-3.5 shrink-0 @max-[13rem]/desk-row:hidden"
-                />
-                <span className="truncate">{outlineAction.label}</span>
-              </span>
-            ) : outline && shows("projectIcon") ? (
+              <span className={reasonBadge(outlineAction)}>{outlineAction.label}</span>
+            ) : outline && projectFavicon && shows("projectIcon") ? (
               <span className="shrink-0 @max-[14rem]/desk-row:hidden">{projectFavicon}</span>
             ) : null}
             {draftIndicator}
