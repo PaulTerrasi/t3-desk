@@ -37,6 +37,10 @@ export function reasonStyle(reason: AttentionReason, gt: ReturnType<typeof useGT
       return { label: gt`Interrupted`, Icon: CirclePauseIcon, color: error };
     case "connection":
       return { label: gt`Connection lost`, Icon: UnplugIcon, color: error };
+    case "private":
+      return { label: gt`Private input`, Icon: ShieldCheckIcon, color: warm };
+    case "signin":
+      return { label: gt`Sign in`, Icon: ShieldCheckIcon, color: warm };
     case "permission":
       return { label: gt`Access denied`, Icon: ShieldCheckIcon, color: error };
     case "provider":

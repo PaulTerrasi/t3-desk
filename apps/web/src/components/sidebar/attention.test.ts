@@ -4,7 +4,7 @@ import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestratio
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { makeThreadFixture } from "../../test-fixtures";
-import { attentionReason } from "./attention";
+import { attentionReason, quickReason } from "./attention";
 
 const then = "2026-04-10T10:00:00.000Z";
 const now = "2026-04-10T11:00:00.000Z";
@@ -35,6 +35,24 @@ describe("desktop attention labels", () => {
     expect(attentionReason(shell("d", { status: "waiting" }))).toBeNull();
     expect(attentionReason(shell("e"))).toBeNull();
   });
+  it("raises sign-in, approval and private requests but never ordinary input or a background wait", () => {
+    const input = { ...request, kind: "user_input" as const };
+    expect(
+      quickReason(
+        shell("sign", {
+          status: "failed",
+          lastErrorClass: "permission_error",
+          lastErrorCode: "auth_required",
+        }),
+      ),
+    ).toBe("signin");
+    expect(
+      quickReason(shell("secret", { pendingRuntimeRequest: { ...input, userOnly: true } })),
+    ).toBe("private");
+    expect(quickReason(shell("question", { pendingRuntimeRequest: input }))).toBeNull();
+    expect(quickReason(shell("approval", { pendingRuntimeRequest: request }))).toBe("edit");
+    expect(quickReason(shell("wait", { status: "running", blockedOnThreadWait: true }))).toBeNull();
+  });
   it("distinguishes an interruption from a requested stop even after viewing it", () => {
     const interrupted = { status: "interrupted", lastVisitedAt: DateTime.makeUnsafe(now) } as const;
     expect(attentionReason(shell("x", interrupted))).toBe("interrupted");
@@ -49,7 +67,18 @@ describe("desktop attention labels", () => {
     const limited = { status: "failed", lastErrorClass: "usage_limit" } as const;
     expect(attentionReason(shell("q", limited))).toBe("limit");
     const recovery = { runId, resetAt: now, autoResume: true };
-    expect(attentionReason(shell("q", { ...limited, limitRecovery: recovery }))).toBeNull();
+    const scheduled = {
+      ...limited,
+      limitRecovery: recovery,
+      usageLimitResetAt: now,
+      latestRunCompletedAt: DateTime.makeUnsafe(then),
+    };
+    expect(attentionReason(shell("q", scheduled))).toBeNull();
+    expect(quickReason(shell("q", { ...scheduled, usageLimitResetAt: then }))).toBe("limit");
+    expect(
+      quickReason(shell("q", { ...scheduled, limitRecovery: { ...recovery, autoResume: false } })),
+    ).toBe("limit");
+    expect(attentionReason(shell("q", { ...limited, limitRecovery: recovery }))).toBe("limit");
     expect(
       attentionReason(
         shell("q", { ...limited, limitRecovery: { ...recovery, runId: RunId.make("old") } }),
