@@ -1428,6 +1428,7 @@ function deriveTurnFolds(input: {
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
   const interruptedRunIds = new Set<RunId>();
+  // A stop request may come from another agent. A provider interruption may have no request.
   const requestedStops = new Set<RunId>();
   // Interrupt events stay out of turn groups, but a stopped turn ran until its stop landed.
   const stoppedAtByRunId = new Map<RunId, string>();
@@ -1575,18 +1576,17 @@ function deriveTurnFolds(input: {
     }, 0);
     const { resolve } = input;
     const duration = elapsedMs !== null ? formatDuration(elapsedMs, resolve) : null;
-    // A provider may interrupt a run without any request. Even a recorded stop can come from another agent.
-    const label = !isStoppedTurn
-      ? duration
-        ? resolve(msg`Worked for ${{ duration }}`)
-        : resolve(msg("Worked"))
-      : requestedStops.has(runId)
+    const label = isStoppedTurn
+      ? requestedStops.has(runId)
         ? duration
           ? resolve(msg`Stopped after ${{ duration }}`)
           : resolve(msg("Response stopped"))
         : duration
           ? resolve(msg`Interrupted after ${{ duration }}`)
-          : resolve(msg("Response interrupted"));
+          : resolve(msg("Response interrupted"))
+      : duration
+        ? resolve(msg`Worked for ${{ duration }}`)
+        : resolve(msg("Worked"));
 
     // The top row keeps the whole turn's time, steers included. Work after a
     // steer folds under its own row below that steer, keyed apart from the run

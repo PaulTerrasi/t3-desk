@@ -10,9 +10,9 @@ export function isAppModalPage(pathname: string) {
 }
 
 export function isSidebarUtilityPage(pathname: string) {
+  if (/^\/(home|usage)\/?$/.test(pathname)) return true;
   return (
-    pathname.startsWith("/projects/") ||
-    /^\/(pull-requests|issues|workflows|home|usage)\/?$/.test(pathname)
+    pathname.startsWith("/projects/") || /^\/(pull-requests|issues|workflows)\/?$/.test(pathname)
   );
 }
 
