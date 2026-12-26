@@ -187,6 +187,7 @@ export function latestBoard(
 export interface Decision {
   readonly id: string;
   readonly token: string;
+  readonly code: string;
   readonly question: string;
   readonly note: string;
   readonly target: Thread;
@@ -194,7 +195,11 @@ export interface Decision {
   readonly viaLead: boolean;
 }
 
-export function readDecisions(team: Team, board: Board | null | undefined) {
+export function readDecisions(
+  team: Team,
+  board: Board | null | undefined,
+  driverFor?: (thread: Thread) => string | undefined,
+) {
   const roster = new Map([team.lead, ...team.agents].map((t) => [shellKey(t), t]));
   let invalid = board?.invalid ?? false;
   const decisions: Decision[] = [];
@@ -206,7 +211,9 @@ export function readDecisions(team: Team, board: Board | null | undefined) {
       subject === team.lead ||
       item.related.length > 0 ||
       /grok|^xai\b/i.test(subject.modelSelection.model) ||
-      /^(xai|grok)(?:$|[.:_-])/i.test(subject.modelSelection.instanceId);
+      /^(xai|grok|cursor)(?:$|[.:_-])/i.test(
+        driverFor?.(subject) ?? subject.modelSelection.instanceId,
+      );
     const support =
       viaLead && subject && subject !== team.lead
         ? [{ key: item.subject.key, label: subject.title }, ...item.related]
@@ -215,6 +222,7 @@ export function readDecisions(team: Team, board: Board | null | undefined) {
     decisions.push({
       id: JSON.stringify([team.config.review, item.stableId]),
       token,
+      code: item.stableId,
       question: item.question,
       note: item.note,
       viaLead,

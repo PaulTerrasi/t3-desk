@@ -184,6 +184,7 @@ export function SendDecision({
           />
           <p className="truncate text-xs text-info-foreground">{gt`Link to ${{ title: thread.title }}`}</p>
           <p className="text-xs leading-relaxed text-secondary-label">
+            <T>Use this only if the agent has not returned your decision.</T>{" "}
             {busy
               ? gt`Queues a message from you after the lead’s current run. Media stays in the original thread.`
               : gt`Starts a turn with this message from you. Media stays in the original thread.`}

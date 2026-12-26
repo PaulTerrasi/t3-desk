@@ -180,6 +180,9 @@ describe("ordered reviews", () => {
   it("uses the lead for Grok, missing or out-of-scope sources without following arbitrary links", () => {
     const grok = { ...grid, modelSelection: { ...grid.modelSelection, model: "grok-4" } };
     expect(readDecisions({ ...team, agents: [grok] }, list).decisions[0]?.target).toBe(lead);
+    expect(readDecisions(team, list, () => "cursor").decisions[0]?.target).toBe(lead);
+    expect(readDecisions(team, list, () => "grok").decisions[0]?.target).toBe(lead);
+    expect(readDecisions(team, list, () => "codex").decisions[0]?.target).toBe(grid);
     const absent = readDecisions({ ...team, agents: [] }, list);
     expect(absent.invalid).toBe(true);
     expect(absent.decisions[0]?.target).toBe(lead);

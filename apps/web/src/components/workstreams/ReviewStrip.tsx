@@ -22,6 +22,9 @@ import type {
   OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
+import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { threadContextReference } from "~/lib/composerContextRecords";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -228,30 +231,43 @@ function ReviewControls({
                 variant="outline"
                 disabled={!openDraft}
                 onClick={() => {
-                  openDraft?.(
-                    [
-                      current.question,
-                      current.note,
-                      current.related
-                        .map(({ thread: t, label }) =>
-                          formatThreadLink(scopeThreadRef(t.environmentId, t.id), label),
-                        )
-                        .join("  "),
-                    ]
-                      .filter(Boolean)
-                      .join("\n\n"),
-                    (ref) => {
-                      if (
-                        useReviewSession.getState().session !== session ||
-                        !isThreadRoutePathname(router.state.location.pathname, session.target)
-                      )
-                        return false;
-                      useReviewSession.setState({
-                        session: { ...session, sideKey: scopedThreadKey(ref) },
-                      });
-                      return true;
-                    },
-                  );
+                  if (!openDraft) return;
+                  // Reuse T3's removable thread mentions so the composer stays readable.
+                  // References do not copy a transcript or open a new connection.
+                  const records = new Map<string, ReturnType<typeof threadContextRecord>>();
+                  const mention = (target: Thread) => {
+                    const ref = scopeThreadRef(target.environmentId, target.id);
+                    if (target.environmentId !== team.lead.environmentId)
+                      return formatThreadLink(ref, target.title);
+                    const record = threadContextRecord(ref, target.title);
+                    records.set(record.contextId, record);
+                    return formatInlineContextReference(threadContextReference(record));
+                  };
+                  const topics = current.related.map(({ thread: t }) => mention(t)).join(" ");
+                  const review = mention(team.review);
+                  const lead = mention(team.lead);
+                  const prompt = [
+                    current.question,
+                    current.note,
+                    topics,
+                    gt`When I decide, send my choice for ${{ id: current.code }} in ${{ review }} back to ${{ lead }} once.`,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n");
+                  openDraft(prompt, (ref) => {
+                    if (
+                      useReviewSession.getState().session !== session ||
+                      !isThreadRoutePathname(router.state.location.pathname, session.target)
+                    )
+                      return false;
+                    useComposerDraftStore
+                      .getState()
+                      .addThreadContexts(ref, [...records.values()], { appendReference: false });
+                    useReviewSession.setState({
+                      session: { ...session, sideKey: scopedThreadKey(ref) },
+                    });
+                    return true;
+                  });
                 }}
               >
                 <MessagesSquareIcon />

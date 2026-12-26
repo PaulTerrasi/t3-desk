@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { environmentPresentations } from "~/state/presentation";
 import { createEnvironmentQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
 import { request } from "@t3tools/client-runtime/rpc";
 import type { ThreadId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -43,7 +45,18 @@ export function useReview(team: Team) {
     }),
   );
   const [closed, setClosed] = useClosedDecisions();
-  const { decisions, invalid } = readDecisions(team, data);
+  // Use T3's driver even when a Grok instance has a personal name and an "auto" model.
+  const providers = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
+  const { decisions, invalid } = readDecisions(
+    team,
+    data,
+    (t) =>
+      providers
+        .get(t.environmentId)
+        ?.find(
+          (p) => p.instanceId === (t.runtime?.providerInstanceId ?? t.modelSelection.instanceId),
+        )?.driver,
+  );
   const remaining = decisions.filter((d) => !closed.includes(d.id));
   return { remaining, decisions, closed, setClosed, unavailable: !data || invalid };
 }
