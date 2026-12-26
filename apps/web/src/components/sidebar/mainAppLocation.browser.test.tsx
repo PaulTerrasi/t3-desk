@@ -50,7 +50,11 @@ describe("main app return location", () => {
       using go = vi.spyOn(router.history, "go");
 
       await settled(router, router.navigate({ href: path }));
-      await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: path.startsWith("/usage") ? "Close modal" : "Previous page",
+        }),
+      );
       await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
       // Only the thread's own entry, never the entry before this document.
       expect(go.mock.calls).toEqual([[-1]]);
@@ -63,7 +67,11 @@ describe("main app return location", () => {
     const router = screen.router!;
     using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
 
-    await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: path.startsWith("/usage") ? "Close modal" : "Previous page",
+      }),
+    );
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 

@@ -9,6 +9,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { readThreadShell } from "~/state/entities";
+import { isAppModalPage } from "../sidebar/mainAppLocation";
 import { buildThreadRouteParams, isThreadRoutePathname } from "~/threadRoutes";
 import type { Decision, Team } from "./review";
 
@@ -68,9 +69,16 @@ export function useReviewNavigation() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe to router departures even when the previous conversation remains mounted.
   useEffect(
     () =>
-      router.subscribe("onBeforeNavigate", ({ toLocation }) => {
+      // Closing an app modal may step back through a different thread before
+      // restoring its opener. Only the resolved destination leaves review.
+      router.subscribe("onResolved", ({ toLocation }) => {
         const current = useReviewSession.getState().session;
-        if (current && !isThreadRoutePathname(toLocation.pathname, current.target)) leaveReview();
+        if (
+          current &&
+          !isAppModalPage(toLocation.pathname) &&
+          !isThreadRoutePathname(toLocation.pathname, current.target)
+        )
+          leaveReview();
       }),
     [router],
   );
