@@ -4,7 +4,7 @@ import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
-/** Settings opens as modals over the last main-app view. */
+/** Settings opens as a modal over the last main-app view. */
 export function isAppModalPage(pathname: string) {
   return pathname === "/settings" || pathname.startsWith("/settings/");
 }
@@ -70,7 +70,7 @@ function dismissAppModalEntries(keys: readonly string[]) {
   } catch {}
 }
 
-/** Remembers where Settings, Usage, and the utility pages lead back to. */
+/** Remembers where Settings and the utility pages lead back to. */
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
   initialHistoryIndex = router.state.location.state.__TSR_index;
   appModalReturnLocations = [];
@@ -136,7 +136,7 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
   };
 }
 
-/** The thread Settings or Usage opened over, for views mounted while the modal is open. */
+/** The thread Settings opened over, for views mounted while the modal is open. */
 export function getAppModalReturnThreadTarget() {
   return appModalReturnLocations.at(-1)?.threadTarget ?? null;
 }
@@ -146,7 +146,21 @@ export function useNavigateToMainApp() {
   return () => navigate({ href: mainAppHref ?? "/" });
 }
 
-/** Leaves Settings or Usage for the page that opened it. */
+// Workstream pages live in the app shell. Back must stay in this document when a
+// utility page is the first entry, including after a reload.
+export function usePreviousUtilityPage() {
+  const navigate = useNavigate();
+  const router = useRouter();
+  return () => {
+    if (router.state.location.state.__TSR_index > initialHistoryIndex) {
+      router.history.go(-1);
+      return;
+    }
+    void navigate({ href: "/", replace: true });
+  };
+}
+
+/** Leaves Settings for the page that opened it. */
 export function useCloseAppModal() {
   const navigate = useNavigate();
   const router = useRouter();

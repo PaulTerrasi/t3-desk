@@ -1633,10 +1633,19 @@ describe("sidebar thread group collapse", () => {
       screen.container.querySelector<HTMLButtonElement>(
         `button[data-sidebar-row="group:${section}:mixed"]`,
       )!;
-    expect(heading("active").textContent).toContain("1 here · 5 working");
+    expect(heading("active").textContent).toContain("5 working");
+    const pending = screen.container.querySelector('[data-sidebar-row$=":mixed-0"]');
+    expect(pending?.textContent).toContain("Caption");
+    expect(screen.container.querySelectorAll('[data-sidebar-row*=":mixed-"]')).toHaveLength(6);
     await userEvent.click(heading("active"));
     await expect.element(heading("working")).toHaveAttribute("aria-expanded", "true");
-    expect(screen.container.querySelector('[data-sidebar-row$=":mixed-0"]')).toBeNull();
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector('[data-sidebar-row$=":mixed-0"]')).toBeNull(),
+    );
+    const shortcuts = screen.container.querySelectorAll("[data-interventions] button");
+    expect(shortcuts).toHaveLength(1);
+    expect(shortcuts[0]?.textContent).toContain("Caption");
+    expect(shortcuts[0]?.textContent).toContain("Review request");
     expect(screen.container.querySelector('[data-sidebar-row$=":mixed-1"]')).not.toBeNull();
     await expect.element(heading("active")).toHaveAttribute("aria-expanded", "false");
     await expect.element(heading("working")).toHaveAttribute("aria-expanded", "true");

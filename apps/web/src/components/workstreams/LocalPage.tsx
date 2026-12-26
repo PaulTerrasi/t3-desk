@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, RotateCwIcon, Settings2Icon } from "lucide-react";
 import { T, useGT } from "gt-react";
-import { useRouter } from "@tanstack/react-router";
+import { usePreviousUtilityPage } from "../sidebar/mainAppLocation";
 import { useState } from "react";
 import { isElectron } from "~/env";
 import { SidebarInset } from "../ui/sidebar";
@@ -10,7 +10,7 @@ import { useWorkstreams, localPageUrl } from "./preferences";
 
 export function LocalPage({ page }: { page: "home" | "tracker" }) {
   const gt = useGT();
-  const router = useRouter();
+  const back = usePreviousUtilityPage();
   const [config, save] = useWorkstreams();
   const url = localPageUrl(config[page]);
   const title = page === "home" ? gt`Home` : gt`Token tracker`;
@@ -26,10 +26,7 @@ export function LocalPage({ page }: { page: "home" | "tracker" }) {
           variant="ghost-muted"
           aria-label={gt`Previous page`}
           className="[-webkit-app-region:no-drag]"
-          onClick={() => {
-            if (router.history.canGoBack()) router.history.back();
-            else void router.navigate({ to: "/" });
-          }}
+          onClick={back}
         >
           <ArrowLeftIcon />
         </Button>
