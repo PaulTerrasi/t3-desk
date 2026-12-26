@@ -18,12 +18,13 @@ const accent = "text-info-foreground";
 const countClass =
   "ms-auto inline-flex h-4.5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-medium tabular-nums";
 
-export function FoldedCount({ team }: { team: Team }) {
+export function FoldedCount({ team, multiple }: { team: Team; multiple: boolean }) {
   const gt = useGT();
   const { remaining, unavailable } = useReview(team);
   if (!remaining.length && !unavailable) return null;
   return (
-    <span className="shrink-0 text-xs font-normal text-info-foreground">
+    <span className="truncate text-xs font-normal text-info-foreground">
+      {multiple ? <>{team.config.name} · </> : null}
       {unavailable ? gt`Review` : gt`${{ count: remaining.length }} to review`}
     </span>
   );
@@ -45,7 +46,7 @@ export function SwarmBlock({
   const key = config.review;
   const [folded, fold] = useCollapsedReview();
   const [expanded, expand] = useExpandedAgents();
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState<boolean | null>(null);
   const [history, setHistory] = useState(false);
   const session = useReviewSession((s) => s.session);
   const begin = useBeginReview();
@@ -57,10 +58,8 @@ export function SwarmBlock({
   const busy = roster.filter(isThreadWorking).length;
   const reviewAttention = attentionReason(review);
   const reviewReason = reviewAttention ? reasonStyle(reviewAttention, gt) : null;
-  const visible =
-    showAll || remaining.slice(3).some((d) => session?.id === d.id)
-      ? remaining
-      : remaining.slice(0, 3);
+  const expandedList = showAll ?? remaining.slice(3).some((d) => session?.id === d.id);
+  const visible = expandedList ? remaining : remaining.slice(0, 3);
   const menu = (e: MouseEvent, t: Thread) => {
     e.preventDefault();
     e.stopPropagation();
@@ -120,7 +119,7 @@ export function SwarmBlock({
       className="relative mx-1 mb-1 ms-4 min-w-0 shrink-0 list-none border-s border-sidebar-border ps-1.5"
       data-swarm={key}
     >
-      <div className="flex min-w-0 items-center">
+      <div className="sticky top-0 z-1 flex min-w-0 items-center bg-sidebar">
         <button
           type="button"
           data-sidebar-row={key}
@@ -209,9 +208,10 @@ export function SwarmBlock({
             <button
               type="button"
               className={cn(line, "ps-8 text-xs text-secondary-label")}
-              onClick={() => setShowAll(!showAll)}
+              aria-expanded={expandedList}
+              onClick={() => setShowAll(!expandedList)}
             >
-              {showAll ? gt`Show fewer` : gt`Show all ${{ count: remaining.length }}`}
+              {expandedList ? gt`Show fewer` : gt`Show all ${{ count: remaining.length }}`}
             </button>
           ) : null}
           {unavailable ? (

@@ -2561,8 +2561,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             key,
             section,
             group,
-            // A collapsed group keeps the open thread's row, so the user can see where they are.
-            ...(outline.collapsed && key !== routeRowThreadKey ? { hidden: true } : {}),
+            // Keep the active ordinary row. A whole review queue would undo the collapse.
+            ...(outline.collapsed && (key !== routeRowThreadKey || byReview.has(key))
+              ? { hidden: true }
+              : {}),
           },
         ];
       });
@@ -4245,28 +4247,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         const folded =
                           outline.collapsed &&
                           (item.section === "pinned" || item.section === "active");
-                        const interventions = folded
-                          ? collectInterventions(
-                              outline.members.filter(
-                                (t) => threadShellKey(t) !== routeRowThreadKey,
-                              ),
-                              byReview,
+                        const foldedMembers = folded
+                          ? outline.members.filter(
+                              (t) =>
+                                threadShellKey(t) !== routeRowThreadKey ||
+                                byReview.has(threadShellKey(t)),
                             )
                           : [];
-                        const queueTeams = folded
-                          ? outline.members
-                              .filter((t) => threadShellKey(t) !== routeRowThreadKey)
-                              .flatMap((t) => byReview.get(threadShellKey(t)) ?? [])
-                          : [];
+                        const interventions = collectInterventions(foldedMembers, byReview);
+                        const queueTeams = foldedMembers.flatMap(
+                          (t) => byReview.get(threadShellKey(t)) ?? [],
+                        );
                         items.push(
                           <SidebarThreadGroup
                             key={outline.id}
                             outline={{ ...outline, members: operationMembers }}
                             reviewCounts={
                               queueTeams.length ? (
-                                queueTeams.map((team) => (
-                                  <FoldedCount key={team.config.review} team={team} />
-                                ))
+                                <span className="flex min-w-0 flex-wrap justify-end gap-x-2 gap-y-0.5">
+                                  {queueTeams.map((team) => (
+                                    <FoldedCount
+                                      key={team.config.review}
+                                      team={team}
+                                      multiple={queueTeams.length > 1}
+                                    />
+                                  ))}
+                                </span>
                               ) : interventions.length ? (
                                 <span />
                               ) : null
