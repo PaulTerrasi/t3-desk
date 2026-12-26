@@ -88,3 +88,57 @@ it.each([
     second: await popoverBadge(/100% left/, "100%"),
   }).toEqual({ default: defaultBadge, second: secondBadge });
 });
+
+it.each([true, false])(
+  "separates repeated accounts by machine, without reordering at reset (early first %s)",
+  async (first) => {
+    const early = "2026-01-03T00:00:00.000Z";
+    const late = "2026-01-07T00:00:00.000Z";
+    const primary = { ...claude("claudeAgent", 88, first ? early : late), displayName: "Everyday" };
+    const second = { ...claude("claudeAgent_2", 0, first ? late : early), displayName: "Research" };
+    const remote = { ...claude("claudeAgent", 46, late), displayName: "Everyday" };
+    type Report = readonly [
+      EnvironmentId,
+      { entry: { target: { label: string } }; serverConfig: { providers: ServerProvider[] } },
+    ];
+    const local: Report = [
+      EnvironmentId.make("a"),
+      {
+        entry: { target: { label: "Laptop" } },
+        serverConfig: { providers: first ? [second, primary] : [primary, second] },
+      },
+    ] as const;
+    const other: Report = [
+      EnvironmentId.make("b"),
+      { entry: { target: { label: "Desktop" } }, serverConfig: { providers: [remote] } },
+    ] as const;
+    await using screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <UsageLimitsPooled
+          now={now}
+          presentations={new Map(first ? [local, other] : [other, local])}
+        />
+      </RegistryContext.Provider>,
+    );
+    const headings = Array.from(
+      screen.container.querySelectorAll("h2,h3"),
+      (node) => node.textContent,
+    );
+    expect(headings).toEqual([
+      "Desktop",
+      expect.stringContaining("Everyday"),
+      "Laptop",
+      expect.stringContaining("Everyday"),
+      expect.stringContaining("Research"),
+    ]);
+    const buttons = Array.from(screen.container.querySelectorAll("button[aria-label]"), (node) =>
+      node.getAttribute("aria-label"),
+    ).filter((name) => name?.includes("% left"));
+    expect(buttons).toEqual([
+      expect.stringContaining("54% left"),
+      expect.stringContaining("12% left"),
+      expect.stringContaining("100% left"),
+    ]);
+    expect(screen.container.textContent).not.toContain("@example.com");
+  },
+);
