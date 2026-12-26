@@ -4278,6 +4278,8 @@ export default function ChatView(props: ChatViewProps) {
             messages={serverProjection?.messages ?? []}
             runs={serverProjection?.runs ?? []}
             parent={parentPanel?.hostRef ?? null}
+            focusComposer={focusComposerStable}
+            opening={sideChat.starting}
             openDraft={
               sideChat.available && sideChatDisabledReason === null ? sideChat.openDraft : null
             }

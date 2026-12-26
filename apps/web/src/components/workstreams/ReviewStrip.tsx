@@ -30,7 +30,14 @@ import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { useAutomaticReview, useWorkstreams } from "./preferences";
 import { hasReceipt, nextDecision, shellKey, type Team } from "./review";
-import { type Session, useBeginReview, leaveReview, useReviewSession } from "./reviewSession";
+import {
+  bindDiscussion,
+  existingDiscussion,
+  type Session,
+  useBeginReview,
+  leaveReview,
+  useReviewSession,
+} from "./reviewSession";
 import { SendDecision } from "./SendDecision";
 import { useReview } from "./useReview";
 
@@ -39,6 +46,8 @@ interface ReviewProps {
   messages: readonly OrchestrationV2ConversationMessage[];
   runs: readonly OrchestrationV2Run[];
   parent: ScopedThreadRef | null;
+  focusComposer: () => void;
+  opening: boolean;
   openDraft: ((text: string, ready: (ref: ScopedThreadRef) => boolean) => boolean) | null;
 }
 
@@ -83,6 +92,8 @@ function ReviewControls({
   thread,
   messages,
   runs,
+  opening,
+  focusComposer,
   openDraft,
 }: ReviewProps & { session: Session; team: Team }) {
   const gt = useGT();
@@ -94,6 +105,15 @@ function ReviewControls({
   const index = remaining.findIndex((d) => d.id === session.id);
   const current = remaining[index];
   const valid = current && shellKey(current.target) === scopedThreadKey(session.target);
+  const sideVisible = useRightPanelStore((state) => {
+    if (!session.sideKey) return false;
+    const surface = selectActiveRightPanelSurface(state.byThreadKey, session.target);
+    return (
+      surface?.kind === "thread" &&
+      scopedThreadKey(scopeThreadRef(session.target.environmentId, surface.threadId)) ===
+        session.sideKey
+    );
+  });
   const following = nextDecision(remaining, session.id, closed);
   const settle = () => {
     if (
@@ -110,7 +130,9 @@ function ReviewControls({
     !!valid &&
     automatic &&
     !unavailable &&
-    (current.viaLead ? !!parent && shellKey(thread) === session.sideKey : !parent) &&
+    (session.sideKey
+      ? !!parent && shellKey(thread) === session.sideKey
+      : !current.viaLead && !session.discussion && !parent) &&
     hasReceipt(
       messages,
       runs.find((r) => r.id === thread.latestRun?.runId),
@@ -141,6 +163,84 @@ function ReviewControls({
   useEffect(() => {
     if (confirmed) onReceipt();
   }, [confirmed]);
+  const discuss = () => {
+    if (
+      !valid ||
+      parent ||
+      !openDraft ||
+      opening ||
+      useReviewSession.getState().session !== session ||
+      !isThreadRoutePathname(router.state.location.pathname, session.target)
+    )
+      return;
+    const selected: Session = { ...session, discussion: "manual" };
+    const previous = existingDiscussion(session.id, session.target);
+    if (previous) {
+      useReviewSession.setState({ session: selected });
+      bindDiscussion(selected, previous);
+      useRightPanelStore.getState().openThread(session.target, previous.threadId);
+      return;
+    }
+
+    const records = new Map<string, ReturnType<typeof threadContextRecord>>();
+    const mention = (target: Thread) => {
+      const ref = scopeThreadRef(target.environmentId, target.id);
+      if (target.environmentId !== session.target.environmentId)
+        return formatThreadLink(ref, target.title);
+      const record = threadContextRecord(ref, target.title);
+      records.set(record.contextId, record);
+      return formatInlineContextReference(threadContextReference(record));
+    };
+    const topics = current.related.map(({ thread: t }) => mention(t)).join(" ");
+    const review = mention(team.review);
+    const lead = mention(team.lead);
+    const prompt = [
+      current.question,
+      current.note,
+      topics,
+      gt`When I decide, send my choice for ${{ id: current.code }} in ${{ review }} back to ${{ lead }} once.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const accepted = openDraft(prompt + "\n\n", (ref) => {
+      if (
+        !isThreadRoutePathname(router.state.location.pathname, session.target) ||
+        !bindDiscussion(selected, ref)
+      )
+        return false;
+      useComposerDraftStore
+        .getState()
+        .addThreadContexts(ref, [...records.values()], { appendReference: false });
+      return true;
+    });
+    if (accepted) useReviewSession.setState({ session: selected });
+  };
+  const openSelected = useEffectEvent(discuss);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the selection once its destination's native side chat is ready.
+  useEffect(() => {
+    if (valid && !parent && session.discussion === "requested" && !opening && openDraft)
+      openSelected();
+  }, [session, valid, parent, opening, openDraft]);
+
+  const focusDiscussion = useEffectEvent(() => {
+    const latest = useReviewSession.getState().session;
+    if (
+      latest !== session ||
+      !sideVisible ||
+      !valid ||
+      document.visibilityState !== "visible" ||
+      document.querySelector('[role="dialog"],[role="menu"]')
+    )
+      return;
+    focusComposer();
+  });
+  const focusRequest = parent && sideVisible && !session.localMessageId && valid ? session : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus only the newly selected side composer after its native panel mounts.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const frame = requestAnimationFrame(() => focusDiscussion());
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest]);
   if (!valid) return null;
   if (parent)
     return (
@@ -225,53 +325,15 @@ function ReviewControls({
             <ChevronRightIcon />
           </Button>
           <div className="ms-auto flex items-center gap-1.5">
-            {current.viaLead ? (
+            {sideVisible ? null : current.viaLead || session.discussion ? (
               <Button
                 size="xs"
                 variant="outline"
-                disabled={!openDraft}
-                onClick={() => {
-                  if (!openDraft) return;
-                  // Reuse T3's removable thread mentions so the composer stays readable.
-                  // References do not copy a transcript or open a new connection.
-                  const records = new Map<string, ReturnType<typeof threadContextRecord>>();
-                  const mention = (target: Thread) => {
-                    const ref = scopeThreadRef(target.environmentId, target.id);
-                    if (target.environmentId !== team.lead.environmentId)
-                      return formatThreadLink(ref, target.title);
-                    const record = threadContextRecord(ref, target.title);
-                    records.set(record.contextId, record);
-                    return formatInlineContextReference(threadContextReference(record));
-                  };
-                  const topics = current.related.map(({ thread: t }) => mention(t)).join(" ");
-                  const review = mention(team.review);
-                  const lead = mention(team.lead);
-                  const prompt = [
-                    current.question,
-                    current.note,
-                    topics,
-                    gt`When I decide, send my choice for ${{ id: current.code }} in ${{ review }} back to ${{ lead }} once.`,
-                  ]
-                    .filter(Boolean)
-                    .join("\n\n");
-                  openDraft(prompt, (ref) => {
-                    if (
-                      useReviewSession.getState().session !== session ||
-                      !isThreadRoutePathname(router.state.location.pathname, session.target)
-                    )
-                      return false;
-                    useComposerDraftStore
-                      .getState()
-                      .addThreadContexts(ref, [...records.values()], { appendReference: false });
-                    useReviewSession.setState({
-                      session: { ...session, sideKey: scopedThreadKey(ref) },
-                    });
-                    return true;
-                  });
-                }}
+                disabled={opening || !openDraft}
+                onClick={discuss}
               >
                 <MessagesSquareIcon />
-                <T>Discuss in side chat</T>
+                {opening ? gt`Opening side chat…` : gt`Discuss in side chat`}
               </Button>
             ) : (
               <SendDecision {...{ team, session, current, thread, messages }} />

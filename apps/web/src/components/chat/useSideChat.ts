@@ -21,7 +21,7 @@ import {
   sideChatHasStarted,
   sideChatTurnKey,
 } from "@t3tools/client-runtime/unconfirmed-side-chat-fork";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -66,6 +66,7 @@ export function useSideChat(input: {
 }) {
   const m = useMessages();
   const pendingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
   const confirmSideChatTurn = useAtomCommand(threadEnvironment.confirmSideChatTurn, {
     reportFailure: false,
   });
@@ -231,12 +232,15 @@ export function useSideChat(input: {
     const { threadRef } = input;
     if (!threadRef || pendingRef.current) return false;
     pendingRef.current = true;
+    setStarting(true);
     return start(threadRef, content, startPanelOpen()).finally(() => {
       pendingRef.current = false;
+      setStarting(false);
     });
   };
   return {
     available: input.threadRef !== null,
+    starting,
     open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
     openDraft: useStableCallback(
       (draft: string, onDraft?: (thread: ScopedThreadRef) => boolean) => {
