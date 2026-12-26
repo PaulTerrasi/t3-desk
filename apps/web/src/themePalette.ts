@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react";
 
+import deskDark from "./desk-dark.json";
 import type { MessageResolver } from "./i18n/messages";
 import {
   canonicalizeThemeDefinition as canonicalizeSharedThemeDefinition,
@@ -856,10 +857,15 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   applyThemeCss(palette?.css);
   applyThemeBackground(palette?.id);
 
-  if (palette) {
-    root.dataset.themeId = palette.id;
-    const mode = appearance ?? legacyThemeMode(theme) ?? palette.appearance;
-    const colors = getThemeColorsForMode(palette, mode) ?? palette.colors;
+  // Only replace the standard dark palette. A chosen theme or preview always wins.
+  if (palette || appearance === "dark") {
+    root.dataset.themeId = palette?.id ?? "desk-dark";
+    const colors = palette
+      ? (getThemeColorsForMode(
+          palette,
+          appearance ?? legacyThemeMode(theme) ?? palette.appearance,
+        ) ?? palette.colors)
+      : { ...getStandardPaintedThemeColors("dark"), ...deskDark.colors };
     for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
       root.style.setProperty(APP_THEME_VARIABLES[role], value);
     }
