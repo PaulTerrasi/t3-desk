@@ -276,12 +276,7 @@ import { useWorkstreams, type Swarm } from "./workstreams/preferences";
 import { arrangeSwarms } from "./workstreams/review";
 import { FoldedCount, SwarmBlock } from "./workstreams/SwarmBlock";
 import { leaveReview, useReviewSession, useReviewNavigation } from "./workstreams/reviewSession";
-import {
-  QuickActions,
-  FoldedInterventions,
-  collectInterventions,
-} from "./workstreams/Interventions";
-import { WorkstreamNav } from "./workstreams/WorkstreamSettings";
+import { FoldedInterventions, collectInterventions } from "./workstreams/Interventions";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -3869,16 +3864,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
-            {!isMobile && !isSearchingThreads ? (
-              <WorkstreamNav
-                quick={
-                  <QuickActions
-                    threads={collectInterventions([...pinnedThreads, ...activeThreads], byReview)}
-                    onSelect={openIntervention}
-                  />
-                }
-              />
-            ) : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger

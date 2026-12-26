@@ -248,8 +248,8 @@ export function SwarmBlock({
       {swarmOpen && (
         <div className="ms-4 @max-[13rem]/team:ms-1">
           {member(lead)}
-          <div className="mb-1 min-w-0 space-y-0.5">
-            <div className="flex min-h-6 items-center justify-between gap-1 ps-2 text-xs text-secondary-label">
+          <div className="min-w-0">
+            <div className="flex min-h-5 items-center justify-between gap-1 ps-2 text-xs text-secondary-label">
               <span className="font-medium">
                 <T>Review</T>
               </span>
@@ -257,7 +257,7 @@ export function SwarmBlock({
                 <button
                   type="button"
                   aria-expanded={showAll}
-                  className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                   onClick={() => setShowAll(!showAll)}
                 >
                   {showAll ? gt`Show one` : gt`Show all ${{ count: remaining.length }}`}
@@ -273,7 +273,7 @@ export function SwarmBlock({
                   key={d.id}
                   className={cn(
                     line,
-                    "items-start gap-2 px-2 py-2 leading-5",
+                    "items-start gap-1.5 px-2 py-1 leading-5",
                     selected ? "bg-info-foreground/12 text-foreground" : "text-sidebar-foreground",
                   )}
                   aria-current={selected ? "step" : undefined}
@@ -341,7 +341,7 @@ export function SwarmBlock({
               onClick={() => expand((prev) => toggleId(prev, key))}
             >
               <ChevronDownIcon className={cn("size-3", !rosterOpen && "-rotate-90")} />
-              <T>Agents</T>
+              <T>Workers</T>
               <span className="tabular-nums @max-[12rem]/team:sr-only">{agents.length}</span>
             </button>
           ) : null}
