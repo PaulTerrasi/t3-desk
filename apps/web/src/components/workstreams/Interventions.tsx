@@ -82,7 +82,10 @@ export function QuickActions({ threads, onSelect }: Props) {
       >
         <span className="flex items-center gap-1 text-warning-foreground tabular-nums">
           <CircleAlertIcon className="size-3.5" />
-          {threads.length}
+          {threads.length}{" "}
+          <span className="@max-[15rem]:hidden">
+            <T>quick actions</T>
+          </span>
         </span>
       </PopoverTrigger>
       <PopoverPopup className="w-80" align="end">

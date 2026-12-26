@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { T, useGT } from "gt-react";
-import { ChartNoAxesColumnIcon, HouseIcon, PlusIcon, Settings2Icon } from "lucide-react";
+import { HouseIcon, PlusIcon, Settings2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { randomUUID } from "~/lib/utils";
 import { useQuietThreadShells } from "~/state/entities";
@@ -36,12 +36,6 @@ export function WorkstreamNav({ quick }: { quick: ReactNode }) {
         <HouseIcon className="size-3.5 shrink-0" />
         <span className="truncate">
           <T>Home</T>
-        </span>
-      </Link>
-      <Link to="/usage" className={navItem}>
-        <ChartNoAxesColumnIcon className="size-3.5 shrink-0" />
-        <span className="truncate">
-          <T>Token tracker</T>
         </span>
       </Link>
       <span className="ms-auto" />
