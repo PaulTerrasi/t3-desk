@@ -37,6 +37,7 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  PlusIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -244,6 +245,7 @@ export function useSidebarOutlines(input: {
 }
 
 export function SidebarThreadGroup(props: {
+  reviewCounts?: React.ReactNode;
   outline: Outline;
   workingCount: number;
   canEdit: boolean;
@@ -272,6 +274,7 @@ export function SidebarThreadGroup(props: {
   const snoozed = section === "snoozed";
   const m = useMessages();
   const [presets, setPresets] = useState<readonly SnoozePreset[]>([]);
+  const [quickStart, setQuickStart] = useState(false);
   const [destinations, setDestinations] = useState<readonly ThreadGroupDestination[]>([]);
   const { environmentId } = members[0]!;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -402,7 +405,12 @@ export function SidebarThreadGroup(props: {
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />
-        {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
+        {group.icon ? (
+          <ThreadGroupIcon
+            icon={group.icon}
+            className="size-3.5 shrink-0 opacity-65 saturate-25 transition-opacity group-hover/thread-group:opacity-100 group-hover/thread-group:saturate-75"
+          />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <span
@@ -437,31 +445,41 @@ export function SidebarThreadGroup(props: {
         ) : null}
         <span
           className={cn(
-            "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
+            "flex min-w-3 items-center gap-2 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
-          {status ? (
-            <>
-              <TopStatusIcon
-                icon={status.icon}
-                className={status.icon === "waiting" ? "text-info-foreground" : status.className}
-              />
-              <span className="sr-only">{status.label}</span>
-            </>
-          ) : props.workingCount > 0 ? (
-            <span className="shrink-0 whitespace-nowrap">
-              <span className="@max-[15rem]/desk-group:sr-only">
-                {gt`${{ count: members.length }} here`} ·{" "}
+          {props.reviewCounts ??
+            (status ? (
+              <>
+                <TopStatusIcon
+                  icon={status.icon}
+                  className={status.icon === "waiting" ? "text-info-foreground" : status.className}
+                />
+                <span className="sr-only">{status.label}</span>
+              </>
+            ) : props.workingCount > 0 ? (
+              <span className="shrink-0 whitespace-nowrap">
+                {gt`${{ working: props.workingCount }} working`}
               </span>
-              {gt`${{ working: props.workingCount }} working`}
-            </span>
-          ) : (
-            <>
-              {members.length}
-              {props.outline.partial ? "+" : null}
-            </>
-          )}
+            ) : (
+              <>
+                {section === "active" || section === "pinned" ? (
+                  collapsed ? (
+                    <span className="sr-only">
+                      {members.length === 1
+                        ? gt`1 thread`
+                        : gt`${{ count: members.length }} threads`}
+                    </span>
+                  ) : null
+                ) : (
+                  <>
+                    {members.length}
+                    {props.outline.partial ? "+" : null}
+                  </>
+                )}
+              </>
+            ))}
         </span>
       </button>
       <Menu
@@ -478,9 +496,55 @@ export function SidebarThreadGroup(props: {
         <span
           className={cn(
             "absolute top-1 right-0.5 bottom-0 flex items-center opacity-0 group-any-hover/thread-group:opacity-100 has-[:focus-visible]:opacity-100 any-pointer-coarse:opacity-100 sm:right-1",
-            menuOpen && "opacity-100",
+            (menuOpen || quickStart) && "opacity-100",
           )}
         >
+          {section !== "settled" ? (
+            <Menu
+              open={quickStart}
+              onOpenChange={(value) => {
+                if (value) {
+                  const options = props.newThreadDestinations();
+                  if (options.length === 1) {
+                    props.onNewThread(options[0]!.projectRef);
+                    return;
+                  }
+                  setDestinations(options);
+                }
+                setQuickStart(value);
+              }}
+            >
+              <MenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    data-sidebar-action-for={id}
+                    aria-label={gt`New thread in ${{ name: group.name }}`}
+                  />
+                }
+              >
+                <PlusIcon />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                {destinations.length === 0 ? (
+                  <MenuItem disabled>
+                    <T>No projects available</T>
+                  </MenuItem>
+                ) : null}
+                {destinations.map(({ projectRef, projectLabel, environmentLabel }) => (
+                  <MenuItem
+                    key={`${projectRef.environmentId}:${projectRef.projectId}`}
+                    onClick={() => props.onNewThread(projectRef)}
+                  >
+                    {projectLabel}
+                    {environmentLabel ? <MenuItemDetail>{environmentLabel}</MenuItemDetail> : null}
+                  </MenuItem>
+                ))}
+              </MenuPopup>
+            </Menu>
+          ) : null}
           <MenuTrigger
             render={
               <Button

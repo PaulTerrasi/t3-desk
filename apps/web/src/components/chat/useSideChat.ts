@@ -21,7 +21,7 @@ import {
   sideChatHasStarted,
   sideChatTurnKey,
 } from "@t3tools/client-runtime/unconfirmed-side-chat-fork";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -44,7 +44,11 @@ export type SideChatMessage = Pick<
 };
 
 /** What a new side chat starts with: a message it sends, or a prompt left unsent in its composer. */
-type SideChatStart = { readonly message?: SideChatMessage; readonly draft?: string };
+type SideChatStart = {
+  readonly message?: SideChatMessage;
+  readonly draft?: string;
+  readonly onDraft?: (thread: ScopedThreadRef) => boolean;
+};
 
 /**
  * Starts side chats from `threadRef`, or offers none when it is null. `open` forks the thread,
@@ -62,6 +66,7 @@ export function useSideChat(input: {
 }) {
   const m = useMessages();
   const pendingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
   const confirmSideChatTurn = useAtomCommand(threadEnvironment.confirmSideChatTurn, {
     reportFailure: false,
   });
@@ -212,7 +217,13 @@ export function useSideChat(input: {
     } else {
       const drafts = useComposerDraftStore.getState();
       if (modelSelection !== undefined) drafts.setModelSelection(targetRef, modelSelection);
-      if (draft !== undefined) drafts.setPrompt(targetRef, draft);
+      if (draft !== undefined) {
+        if (content.onDraft && !content.onDraft(targetRef)) {
+          discard();
+          return false;
+        }
+        drafts.setPrompt(targetRef, draft);
+      }
     }
     openPanel(() => useRightPanelStore.getState().openThread(threadRef, targetThreadId));
     return true;
@@ -221,17 +232,22 @@ export function useSideChat(input: {
     const { threadRef } = input;
     if (!threadRef || pendingRef.current) return false;
     pendingRef.current = true;
+    setStarting(true);
     return start(threadRef, content, startPanelOpen()).finally(() => {
       pendingRef.current = false;
+      setStarting(false);
     });
   };
   return {
     available: input.threadRef !== null,
+    starting,
     open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
-    openDraft: useStableCallback((draft: string) => {
-      if (!input.threadRef || pendingRef.current) return false;
-      void begin({ draft });
-      return true;
-    }),
+    openDraft: useStableCallback(
+      (draft: string, onDraft?: (thread: ScopedThreadRef) => boolean) => {
+        if (!input.threadRef || pendingRef.current) return false;
+        void begin({ draft, ...(onDraft ? { onDraft } : {}) });
+        return true;
+      },
+    ),
   };
 }
