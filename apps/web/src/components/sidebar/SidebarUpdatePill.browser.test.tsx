@@ -232,7 +232,14 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
     const last = screen.getByRole("button", { name: "Update everything" });
     await expect.element(last).toBeVisible();
     const footer = last.element().closest('[data-sidebar="footer"]')!;
-    expect(footer.querySelectorAll("button")).toHaveLength(count);
+    // Desk adds Home and three plan controls alongside the stock buttons.
+    const buttons = footer.querySelectorAll("button");
+    expect(buttons).toHaveLength(count + 4);
+    for (const button of buttons) {
+      const bounds = button.getBoundingClientRect();
+      expect(bounds.left).toBeGreaterThanOrEqual(footer.getBoundingClientRect().left);
+      expect(bounds.right).toBeLessThanOrEqual(footer.getBoundingClientRect().right);
+    }
     expect(last.element().getBoundingClientRect().right).toBeLessThanOrEqual(
       footer.getBoundingClientRect().right,
     );
