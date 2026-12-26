@@ -273,7 +273,8 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
-import { useWorkstreams, type Swarm } from "./workstreams/preferences";
+import { type Swarm } from "./workstreams/preferences";
+import { useSwarms } from "./workstreams/registration";
 import { arrangeSwarms } from "./workstreams/review";
 import { FoldedCount, SwarmBlock } from "./workstreams/SwarmBlock";
 import { leaveReview, useReviewSession, useReviewNavigation } from "./workstreams/reviewSession";
@@ -1255,7 +1256,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
   useReviewNavigation();
-  const [deskPrefs] = useWorkstreams();
+  const deskSwarms = useSwarms();
   const allThreads = useQuietThreadShells(isSearchingThreads);
   const threads =
     excludedEnvironmentIds.size === 0
@@ -1538,7 +1539,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     byReview,
     nativeGroups,
   } = useSidebarThreads({
-    swarms: isMobile || boringSidebarEnabled ? [] : deskPrefs.swarms,
+    swarms: isMobile || boringSidebarEnabled ? [] : deskSwarms,
     projectScopeKey,
     scopedProjectKeys,
     serverConfigs,
@@ -2669,6 +2670,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
+    JSON.stringify(deskSwarms),
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
