@@ -113,6 +113,7 @@
     "./host-storage": "./src/hostStorage.ts",
     "./app-store": "./src/appStore.ts",
     "./github-star-prompt": "./src/githubStarPrompt.ts",
+    "./desk-roster": "./src/deskRoster.ts",
     "./environment": "./src/environment/index.ts",
     "./markdown-images": "./src/markdownImages.ts",
     "./media-reference": "./src/mediaReference.ts",

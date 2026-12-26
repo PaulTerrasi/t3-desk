@@ -1,3 +1,4 @@
+import { registrations, resolveRoster } from "@t3tools/client-runtime/desk-roster";
 import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, it, expect } from "vite-plus/test";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -255,4 +256,66 @@ it("preserves the origin only for a distinct local page", () => {
   expect(localPageSandbox("https://example.org/", origin)).toBe("allow-scripts");
   expect(localPageSandbox("http://localhost:8101/home", origin)).toBe(allowed);
   expect(localPageSandbox("http://127.0.0.1/tracker", "t3code://app")).toBe(allowed);
+});
+
+describe("Desk roster messages", () => {
+  const send = (text: string, senderThreadId = lead.id) => ({
+    ...snapshot(""),
+    role: "user" as const,
+    creationSource: "mcp" as const,
+    senderThreadId,
+    text,
+  });
+  const start = send('## Swarm\n["grid"]');
+  const update = send('## Swarm\n["reminders"]');
+  const dissolve = send("## Dissolve swarm");
+  const read = (...messages: Parameters<typeof registrations>[0]) =>
+    resolveRoster(
+      review,
+      "Diary",
+      [review, lead, grid, reminders, ordinary],
+      registrations(messages),
+    );
+  it("rebuilds a replacement roster from history and never folds unlisted peers", () => {
+    expect(read(start)?.agents).toEqual([shellKey(grid)]);
+    expect(read(start, update)).toEqual({ ...config, agents: [shellKey(reminders)] });
+    expect(read(start, update, dissolve)).toBeNull();
+    expect(read(start, dissolve, update)?.agents).toEqual([shellKey(reminders)]);
+    expect(read(start, send("## Swarm\n[]"))?.agents).toEqual([]);
+  });
+  it("ignores malformed snapshots, duplicate roles, missing members, echoes and other senders", () => {
+    for (const body of [
+      "bad",
+      '["grid","grid"]',
+      '["lead"]',
+      '["reviews"]',
+      '["elsewhere"]',
+      "[1]",
+    ]) {
+      expect(read(start, send("## Swarm\n" + body))).toEqual(read(start));
+    }
+    expect(
+      read(
+        start,
+        { ...update, role: "assistant" },
+        send(dissolve.text, grid.id),
+        { ...update, streaming: true },
+        { ...update, creationSource: "web" },
+      ),
+    ).toEqual(read(start));
+    expect(read(send("Start", ordinary.id), start)).toBeNull();
+    expect(read(start, dissolve, send("## Swarm\ninvalid"))).toBeNull();
+  });
+  it("requires a direct user assignment for an existing user-started Review", () => {
+    const user = {
+      ...snapshot(""),
+      role: "user" as const,
+      createdBy: "user" as const,
+      creationSource: "mobile" as const,
+      text: "Hello",
+    };
+    expect(read(user, start)).toBeNull();
+    expect(read(user, send("## Swarm lead lead"), start)).toBeNull();
+    expect(read(user, { ...user, text: "## Swarm lead lead" }, start)).toEqual(read(start));
+  });
 });

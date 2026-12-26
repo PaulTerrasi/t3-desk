@@ -26,7 +26,8 @@ import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelS
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { useAutomaticReview, useWorkstreams } from "./preferences";
+import { useAutomaticReview } from "./preferences";
+import { useSwarms } from "./registration";
 import { hasReceipt, nextDecision, shellKey, type Team } from "./review";
 import {
   bindDiscussion,
@@ -65,8 +66,8 @@ export function ReviewStrip(props: ReviewProps) {
 }
 
 function ActiveReview(props: ReviewProps & { session: Session }) {
-  const [prefs] = useWorkstreams();
-  const config = prefs.swarms.find((c) => c.review === props.session.reviewKey);
+  const swarms = useSwarms();
+  const config = swarms.find((c) => c.review === props.session.reviewKey);
   const shells = useQuietThreadShells();
   if (!config) return null;
   const now = new Date(props.session.startedAt).toISOString();
