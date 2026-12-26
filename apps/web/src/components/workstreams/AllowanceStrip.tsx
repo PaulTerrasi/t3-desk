@@ -68,14 +68,14 @@ function LimitDetails({
   close: () => void;
 }) {
   const gt = useGT();
-  const { rows, minimum } = summary;
+  const { rows, minimum, family } = summary;
   const bucket = summary.bucket === "Other" ? gt`Other` : summary.bucket;
   return (
     <>
       <div className="flex items-center gap-1.5 pt-1 pb-2">
         <h3 className="text-sm font-semibold">{bucket}</h3>
         <span className="text-xs text-secondary-label">
-          <T>remaining</T>
+          {family === "gemini" ? gt`Gemini` : family === "3p" ? gt`Claude & GPT` : gt`remaining`}
         </span>
         <Link
           to="/usage"

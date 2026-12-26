@@ -25,11 +25,7 @@ type Reading = {
 };
 
 // "Other" means Cursor's third-party models. It is never a catch-all.
-function bucketFor(
-  driver: string,
-  window: ServerProviderUsageWindow,
-  split: boolean,
-): Bucket | null {
+function bucketFor(driver: string, window: ServerProviderUsageWindow): Bucket | null {
   switch (driver) {
     case "claudeAgent":
     case "anthropic":
@@ -38,7 +34,7 @@ function bucketFor(
       if (window.id === "apiPercentUsed") return other;
       if (window.id === "autoPercentUsed") return grok;
       // A legacy overall balance can't be divided into two allowances.
-      return !split && window.id === "totalPercentUsed" ? grok : null;
+      return null;
     case "grok":
     case "xai":
       return grok;
@@ -73,12 +69,9 @@ export function localReadings(
     const plan = planUsageWindows(driver, windows);
     const hasClaudePlan =
       driver === "claudeAgent" && plan.some((w) => w.id === "five_hour" || w.id === "seven_day");
-    const split =
-      driver === "cursor" &&
-      plan.some((w) => w.id === "autoPercentUsed" || w.id === "apiPercentUsed");
     for (const w of plan) {
       if (hasClaudePlan && w.id === "monthly_spend") continue;
-      const bucket = bucketFor(driver, w, split);
+      const bucket = bucketFor(driver, w);
       if (bucket)
         result.push({
           key: JSON.stringify([accountKey, w.id]),
@@ -123,6 +116,14 @@ export function availableAt(reading: Reading, now: number) {
   return 100 - usedPercent;
 }
 
+// An Antigravity plan can report two independent session/week pairs.
+function familyOf(r: Reading) {
+  if (r.bucket !== antigravity) return null;
+  if (r.window.id.startsWith("3p-")) return "3p";
+  if (r.window.id.startsWith("gemini-")) return "gemini";
+  return null;
+}
+
 const windowOrder = { session: 0, weekly: 1, monthly: 2, other: 3 };
 export function allowanceSummary(
   readings: readonly Reading[],
@@ -136,19 +137,22 @@ export function allowanceSummary(
       .map((r) => ({ ...r, left: availableAt(r, now) }))
       .sort(
         (a, b) =>
-          (a.left ?? Infinity) - (b.left ?? Infinity) || a.accountKey.localeCompare(b.accountKey),
+          (a.left ?? Infinity) - (b.left ?? Infinity) ||
+          a.accountKey.localeCompare(b.accountKey) ||
+          Number(familyOf(a) === "3p") - Number(familyOf(b) === "3p"),
       );
     // The popover only explains the number shown in the strip.
     const limiting = candidates[0];
+    const family = limiting ? familyOf(limiting) : null;
     const rows = limiting
       ? candidates
-          .filter((r) => r.accountKey === limiting.accountKey)
+          .filter((r) => r.accountKey === limiting.accountKey && familyOf(r) === family)
           .sort(
             (a, b) =>
               windowOrder[a.window.kind] - windowOrder[b.window.kind] || a.key.localeCompare(b.key),
           )
       : [];
-    return { bucket, rows, minimum: limiting?.left ?? null };
+    return { bucket, rows, family, minimum: limiting?.left ?? null };
   });
 }
 

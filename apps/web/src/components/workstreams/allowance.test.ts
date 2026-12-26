@@ -113,12 +113,33 @@ describe("remaining limits in the desktop sidebar", () => {
       allowanceSummary(readOne("cursor", [windowOf("totalPercentUsed", 70)]), now, "cursor").map(
         (s) => s.minimum,
       ),
-    ).toEqual([null, null, 30, null]);
+    ).toEqual([null, null, null, null]);
     expect(
       allowanceSummary(readOne("cursor", [windowOf("apiPercentUsed", 100)]), now, "cursor").map(
         (s) => s.minimum,
       ),
     ).toEqual([null, null, null, 0]);
+  });
+  it("only displays the Antigravity family that sets the lowest limit, preferring Gemini on ties", () => {
+    const pair = (family: string, session: number, week: number) => [
+      windowOf(family + "-5h", session),
+      { ...windowOf(family + "-weekly", week), kind: "weekly" as const },
+    ];
+    const run = (n: number) =>
+      allowanceSummary(
+        readOne("antigravity", [...pair("3p", 5, n), ...pair("gemini", 11, 40)]),
+        now,
+      )[2]!;
+    expect(run(40).family).toBe("gemini");
+    expect(run(0).rows.map((r) => r.window.id)).toEqual(["gemini-5h", "gemini-weekly"]);
+    expect(run(95).rows.map((r) => r.window.id)).toEqual(["3p-5h", "3p-weekly"]);
+    expect(run(95).minimum).toBe(5);
+  });
+  it("shows a single weekly Astra window when that is all T3 reports", () => {
+    const [astra] = readOne("codex", [{ ...windowOf("primary", 82), kind: "weekly" }]);
+    const summary = allowanceSummary([astra!], now)[1]!;
+    expect(summary.minimum).toBe(18);
+    expect(summary.rows.map((r) => r.window.kind)).toEqual(["weekly"]);
   });
   it("keeps the warning and urgent thresholds distinct from missing readings", () => {
     expect([null, 0, 1, 10, 11, 20, 21, 100].map(urgency)).toEqual([
