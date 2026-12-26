@@ -29,7 +29,7 @@ export function WorkstreamNav({ quick }: { quick: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <nav
-      className="mx-1 mb-1 any-pointer-coarse:mt-5 flex items-center gap-0.5 border-b border-sidebar-border/70 pb-1.5 [-webkit-app-region:no-drag]"
+      className="@container/workstream mx-1 mb-1 any-pointer-coarse:mt-5 flex items-center gap-0.5 border-b border-sidebar-border/70 pb-1.5 [-webkit-app-region:no-drag]"
       aria-label={gt`Workspace`}
     >
       <Link to="/home" className={navItem}>

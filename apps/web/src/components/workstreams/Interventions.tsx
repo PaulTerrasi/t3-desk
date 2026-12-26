@@ -4,6 +4,7 @@ import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { quickReason } from "../sidebar/attention";
+import { ThreadGroupBranch } from "../sidebar/ThreadGroupBranch";
 import { reasonStyle } from "../sidebar/reasonStyle";
 import { Button } from "../ui/button";
 import { Popover, PopoverTrigger, PopoverPopup } from "../ui/popover";
@@ -30,7 +31,7 @@ function Actions({ threads, onSelect, withGroup = false }: Props & { withGroup?:
   const gt = useGT();
   return (
     <>
-      {threads.map((t) => {
+      {threads.map((t, index) => {
         const reason = quickReason(t);
         if (!reason) return null;
         const { label, color, Icon } = reasonStyle(reason, gt);
@@ -39,8 +40,12 @@ function Actions({ threads, onSelect, withGroup = false }: Props & { withGroup?:
             type="button"
             key={shellKey(t)}
             onClick={() => onSelect(t)}
-            className="grid w-full min-w-0 cursor-pointer gap-1 rounded-md px-2 py-1.5 text-left text-xs hover:bg-sidebar-row-hover"
+            className={cn(
+              "relative grid w-full min-w-0 cursor-pointer gap-1 rounded-md px-2 py-1.5 text-left text-xs hover:bg-sidebar-row-hover",
+              !withGroup && "ps-8",
+            )}
           >
+            {!withGroup ? <ThreadGroupBranch last={index === threads.length - 1} compact /> : null}
             {withGroup ? (
               <span className="truncate text-secondary-label">
                 {t.group?.name ?? gt`Ungrouped`}
@@ -62,10 +67,7 @@ function Actions({ threads, onSelect, withGroup = false }: Props & { withGroup?:
 export function FoldedInterventions(props: Props) {
   if (!props.threads.length) return null;
   return (
-    <li
-      className="mx-1 ms-4 min-w-0 list-none border-s border-sidebar-border ps-1.5"
-      data-interventions=""
-    >
+    <li className="min-w-0 list-none" data-interventions="">
       <Actions {...props} />
     </li>
   );
@@ -83,8 +85,8 @@ export function QuickActions({ threads, onSelect }: Props) {
         <span className="flex items-center gap-1 text-warning-foreground tabular-nums">
           <CircleAlertIcon className="size-3.5" />
           {threads.length}{" "}
-          <span className="@max-[15rem]:hidden">
-            <T>quick actions</T>
+          <span className="@max-[14rem]/workstream:hidden">
+            {threads.length === 1 ? gt`quick action` : gt`quick actions`}
           </span>
         </span>
       </PopoverTrigger>

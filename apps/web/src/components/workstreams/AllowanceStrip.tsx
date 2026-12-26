@@ -60,7 +60,7 @@ function LimitDetails({ summary, close }: { summary: Summary; close: () => void 
               <h4 className="mb-1.5 flex min-w-0 items-baseline gap-1.5 text-xs font-medium">
                 <span className="truncate">{first.account}</span>
                 <span className="ms-auto shrink-0 max-w-[50%] truncate text-secondary-label">
-                  {first.machine}
+                  {gt`via ${{ machine: first.machine }}`}
                 </span>
               </h4>
               {entries.map((r) => {

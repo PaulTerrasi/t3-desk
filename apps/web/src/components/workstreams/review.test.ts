@@ -1,5 +1,6 @@
 import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, it, expect } from "vite-plus/test";
+import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { makeThreadFixture } from "~/test-fixtures";
 import {
   arrangeSwarms,
@@ -66,6 +67,28 @@ describe("native threads in a local swarm", () => {
     expect(shown.byReview.get(config.review)?.agents).toEqual([grid, reminders]);
     expect(native.pinnedThreads).toEqual([ordinary, pinned, grid, reminders]);
     expect(arrangeSwarms(native, []).pinnedThreads).toBe(native.pinnedThreads);
+  });
+  it("keeps the swarm at the edge even when a regular thread is interrupted", () => {
+    const stopped = {
+      ...presentThreadShell(env, {
+        ...thread("interrupted").source,
+        status: "interrupted",
+        latestRunId: run.id,
+      }),
+      group,
+    };
+    const regular = thread("other");
+    const shelves = {
+      activeThreads: [ordinary, lead, stopped, review, regular],
+      pinnedThreads: [],
+      workingThreads: [],
+    };
+    expect(arrangeSwarms(shelves, [config]).activeThreads).toEqual([
+      review,
+      stopped,
+      ordinary,
+      regular,
+    ]);
   });
   it("leaves membership alone on a missing anchor, moved lead, duplicate role or project filter", () => {
     for (const activeThreads of [

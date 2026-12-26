@@ -4123,6 +4123,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           thread={thread}
                           variant={rowVariant}
+                          compactGroup={!isMobile}
                           lastInGroup={
                             outline?.collapsed === true || outline?.members.at(-1) === thread
                           }
@@ -4376,6 +4377,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <SwarmBlock
                                 key={item.key}
                                 team={team}
+                                providers={providerEntriesByEnvironment}
+                                outline={outlines.get(item.key)}
+                                tint={
+                                  groupTintEnabled
+                                    ? groupIconColor(outlines.get(item.key)?.group.icon)
+                                    : undefined
+                                }
                                 activeKey={routeRowThreadKey}
                                 onOpen={(t) =>
                                   void navigateToThread(scopeThreadRef(t.environmentId, t.id))

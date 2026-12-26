@@ -62,7 +62,7 @@ export function arrangeSwarms(shelves: Shelves, configs: readonly Swarm[]) {
   }
   const place = (threads: readonly Thread[]) => {
     // Keep the relative order of workstreams and of ordinary threads within a group.
-    // Only interventions outrank a swarm's first decision.
+    // Anchor swarms at the top edge so a blocker never splits the ordinary rows.
     const groups = new Map<string, Thread[]>();
     for (const t of threads) {
       if (!t.group || folded.has(shellKey(t))) continue;
@@ -79,7 +79,7 @@ export function arrangeSwarms(shelves: Shelves, configs: readonly Swarm[]) {
       const members = groups.get(t.group.id);
       if (!members) continue;
       groups.delete(t.group.id);
-      const rank = (item: Thread) => (quickReason(item) ? 0 : byReview.has(shellKey(item)) ? 1 : 2);
+      const rank = (item: Thread) => (byReview.has(shellKey(item)) ? 0 : quickReason(item) ? 1 : 2);
       shown.push(...members.sort((a, b) => rank(a) - rank(b)));
     }
     return shown;

@@ -171,6 +171,7 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
+import { ThreadGroupBranch } from "./ThreadGroupBranch";
 import { attentionReason, shortModel } from "./attention";
 import { reasonStyle } from "./reasonStyle";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -883,6 +884,7 @@ type SidebarThreadRowProps = {
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group.
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  compactGroup?: boolean | undefined;
   /** Outline rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
@@ -1860,7 +1862,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variant === "outline" && props.section !== "snoozed" && props.section !== "settled"
       ? action
       : null;
-  const bottomFolds = !outlineAction && resolvedLines.bottom === null;
+  const compact = variant === "outline" && props.compactGroup;
+  // The model, pin and any blocker fit beside the title. Keep a second line for
+  // linked work, an explicitly chosen branch, and distinct environments.
+  const lowerLine = compact
+    ? withoutStraySpacers(
+        (resolvedLines.bottom ?? []).filter(
+          (token) =>
+            token.id !== "agents" && (token.id !== "environment" || props.multipleEnvironments),
+        ),
+      )
+    : resolvedLines.bottom;
+  const bottomFolds = compact
+    ? !lowerLine?.some((token) => token.id !== "spacer" && nodeFor(token) !== null)
+    : !outlineAction && lowerLine === null;
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
@@ -1883,7 +1898,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
       )}
     >
-      {outlineAction ? (
+      {outlineAction && !compact ? (
         <span
           className={cn("inline-flex shrink-0 items-center gap-1 font-medium", outlineAction.color)}
         >
@@ -1893,9 +1908,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ) : null}
       {renderLine(
         "bottom",
-        outlineAction && !props.multipleEnvironments
-          ? tokensFor("bottom").filter((token) => token.id !== "environment")
-          : tokensFor("bottom"),
+        compact
+          ? (lowerLine ?? [])
+          : outlineAction && !props.multipleEnvironments
+            ? tokensFor("bottom").filter((token) => token.id !== "environment")
+            : tokensFor("bottom"),
       )}
     </div>
   );
@@ -1960,22 +1977,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         )}
       >
         {outline && props.dragInGroup !== false ? (
-          // One opacity group: the rail and the branch share pixels where they meet, and two
-          // translucent lines add up there. It ends at the row surface.
-          <span
-            aria-hidden
-            className={cn(
-              "pointer-events-none absolute start-3 -top-px bottom-0 w-2",
-              "text-sidebar-foreground",
-              props.activeGroup ? "opacity-40" : "opacity-20",
-            )}
-          >
-            {props.lastInGroup ? null : (
-              <span className="absolute inset-y-0 start-0 border-s border-current" />
-            )}
-            {/* Meets the middle of the title line at any interface font size. */}
-            <span className="absolute start-0 top-0 h-[calc(--spacing(4.5)+1px)] w-full rounded-es border-s border-b border-current" />
-          </span>
+          <ThreadGroupBranch
+            last={props.lastInGroup}
+            active={props.activeGroup}
+            compact={compact}
+          />
         ) : null}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
@@ -2005,6 +2011,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
                 outline ? "ps-3" : inFolder && "ps-9",
+                compact && "py-0.75",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2017,7 +2024,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           }
         >
           {/* `contents` keeps one-line rows a single flex row. */}
-          <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+          <div
+            className={
+              multiline
+                ? cn("flex h-6 min-w-0 items-center", compact ? "gap-1.5" : "gap-2.5")
+                : "contents"
+            }
+          >
             {inFolder || !shows("projectIcon") ? null : (
               <span
                 className={cn(
@@ -2035,14 +2048,27 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ) : null}
               </span>
             )}
-            {outline && shows("projectIcon") ? (
+            {compact && outlineAction ? (
+              <span
+                className={cn(
+                  "inline-flex max-w-[55%] shrink-0 items-center gap-1.5 text-xs font-medium",
+                  outlineAction.color,
+                )}
+              >
+                <outlineAction.Icon
+                  aria-hidden
+                  className="size-3.5 shrink-0 @max-[13rem]/desk-row:hidden"
+                />
+                <span className="truncate">{outlineAction.label}</span>
+              </span>
+            ) : outline && shows("projectIcon") ? (
               <span className="shrink-0 @max-[14rem]/desk-row:hidden">{projectFavicon}</span>
             ) : null}
             {draftIndicator}
             {title}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
-              <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
+              <span className="flex max-w-[40%] min-w-0 items-center gap-1.5 empty:hidden">
                 {titleLineItems}
               </span>
             ) : multiline ? (
@@ -2081,6 +2107,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     snoozeMenuOpen && "pointer-events-none absolute right-0 opacity-0",
                   )}
                 >
+                  {compact && shows("agents") && !pendingSync && !isRenaming ? (
+                    <span
+                      className={cn(
+                        "me-1 max-w-20 truncate text-2xs text-secondary-label last:me-0",
+                        outlineAction
+                          ? "@max-[16rem]/desk-row:hidden"
+                          : "@max-[12rem]/desk-row:hidden",
+                      )}
+                    >
+                      {shortModel(modelLabel)}
+                    </span>
+                  ) : null}
                   {pendingSync ? (
                     <span className="text-xs">
                       <PendingSyncLabel />
