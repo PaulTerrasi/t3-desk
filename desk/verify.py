@@ -3,7 +3,8 @@
 import argparse
 import hashlib
 import json
-import os
+import shutil
+import tarfile
 from pathlib import Path
 import plistlib
 import re
@@ -119,15 +120,50 @@ def recover(candidates, version, failed):
     return None  # Use the bundled frontend.
 
 
+def unpack(archive, dest, version, source):
+    """Stage only regular release files in a private directory. Never invoke tar extraction."""
+    regular(archive)
+    require(not dest.exists() and not dest.is_symlink(), "Choose a new directory")
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        root = Path(tmp) / "bundle"
+        root.mkdir(mode=0o700)
+        size = 0
+        with tarfile.open(archive, "r|gz") as tar:
+            for index, item in enumerate(tar):
+                size += item.size
+                require(index < 10000 and 0 <= item.size and size <= 512 * 1024**2, "Archive limit")
+                parts = item.name.split("/")
+                require(item.type == tarfile.REGTYPE and not item.pax_headers and not item.linkname,
+                        "Unexpected archive member")
+                require(item.name in {"manifest.json", "manifest.json.sig"} or
+                        (len(parts) > 1 and parts[0] == "web"), "Unexpected top-level path")
+                require(all(re.fullmatch(r"[a-zA-Z0-9_.-]+", part) and part not in {".", ".."}
+                            for part in parts), "Unsafe archive path")
+                path = root.joinpath(*parts)
+                path.parent.mkdir(exist_ok=True, parents=True)
+                with path.open("xb") as out:
+                    shutil.copyfileobj(tar.extractfile(item), out)
+        result = verify(root, version, source)
+        require(not dest.exists() and not dest.is_symlink(), "Destination already exists")
+        root.rename(dest)
+        for path in [*dest.rglob("*"), dest]:
+            path.chmod(0o500 if path.is_dir() else 0o400)
+        return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("release", type=Path)
     parser.add_argument("--source", required=True, help="independently approved 40-digit commit")
     parser.add_argument("--app", type=Path, default=APP)
+    parser.add_argument("--extract-to", type=Path, help="verify a tar.gz into a new local directory")
     args = parser.parse_args()
     try:
         version = installed(args.app)
-        release_id = verify(args.release, version, args.source)
+        if args.extract_to:
+            release_id = unpack(args.release, args.extract_to, version, args.source)
+        else:
+            release_id = verify(args.release, version, args.source)
         print("Verified", version, release_id)
-    except (ValueError, OSError, KeyError, TypeError, IndexError, subprocess.SubprocessError) as error:
+    except (ValueError, OSError, EOFError, tarfile.TarError, KeyError, TypeError, IndexError, subprocess.SubprocessError) as error:
         raise SystemExit(f"Rejected ({type(error).__name__}). Keep the bundled frontend.")

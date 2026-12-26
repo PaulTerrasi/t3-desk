@@ -4,11 +4,14 @@ Desk is a desktop frontend for one exact T3 Code Nightly. A custom frontend has 
 
 1. Obtain this verifier and [public key](release.pub) independently of the release. Review the verifier. Confirm the fingerprint below through an independent channel and pin it before accepting any transfer. Never run a verifier supplied with an untrusted bundle.
 2. Approve the **full source commit** independently. The source branches are `desk` for the original version and `desk-<full Nightly version>` for newer versions. Use the exact commit, even when a branch advances. Compare the code against the official release tag. The signature authenticates a publisher. It does not prove that the bundle was built from that source. Rebuild and compare when required by your trust policy. Otherwise stay bundled.
-3. Copy just the release directory to local storage using one-way offline media. It must contain exactly `manifest.json`, `manifest.json.sig` and `web/`, including hidden assets. Keep it read-only. No accounts, device connection, shared folder or return path are required.
+3. Download the matching signed tar.gz asset from [Releases](https://github.com/PaulTerrasi/t3-desk/releases) or copy it using one-way offline media. GitHub’s automatic source downloads are separate. The release directory can also travel offline. It must contain exactly `manifest.json`, `manifest.json.sig` and `web/`, including hidden assets. Keep it read-only. No accounts, device connection, shared folder or return path are required.
 4. From this trusted directory run the commands below on macOS with Python 3.10+ and OpenSSH. Replace the two placeholders. The verifier checks the local app's version and identifier, the pinned key, signature, channel, tag, source, complete file list and file hashes. It rejects links and unexpected files. It does not switch the app.
 
 ```sh
 ssh-keygen -lf release.pub -E sha256
+# For a downloaded asset, choose a new local folder.
+python3 -I verify.py /path/to/asset.tar.gz --source APPROVED_FULL_COMMIT --extract-to /path/to/release
+# To verify an already expanded release, use the directory directly.
 python3 -I verify.py /path/to/release --source APPROVED_FULL_COMMIT
 ```
 
