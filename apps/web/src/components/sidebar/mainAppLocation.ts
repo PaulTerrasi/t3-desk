@@ -15,6 +15,7 @@ export function isAppModalPage(pathname: string) {
 }
 
 export function isSidebarUtilityPage(pathname: string) {
+  if (/^\/home\/?$/.test(pathname)) return true;
   return (
     pathname.startsWith("/projects/") ||
     /^\/(pull-requests|issues|workflows|wrapped)\/?$/.test(pathname)
@@ -149,6 +150,20 @@ export function getAppModalReturnThreadTarget() {
 export function useNavigateToMainApp() {
   const navigate = useNavigate();
   return () => navigate({ href: mainAppHref ?? "/" });
+}
+
+// Home lives in the app shell. Back must stay in this document when a
+// utility page is the first entry, including after a reload.
+export function usePreviousUtilityPage() {
+  const navigate = useNavigate();
+  const router = useRouter();
+  return () => {
+    if (router.state.location.state.__TSR_index > initialHistoryIndex) {
+      router.history.go(-1);
+      return;
+    }
+    void navigate({ href: "/", replace: true });
+  };
 }
 
 /** Leaves Settings or Usage for the page that opened it. */
