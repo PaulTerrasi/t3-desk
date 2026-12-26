@@ -36,6 +36,7 @@ import {
   leaveReview,
   useReviewSession,
 } from "./reviewSession";
+import { LeadBadge } from "./LeadBadge";
 import { SendDecision } from "./SendDecision";
 import { useReview } from "./useReview";
 
@@ -279,6 +280,7 @@ function ReviewControls({
           <span className="text-secondary-label" aria-hidden>
             /
           </span>
+          {shellKey(current.target) === shellKey(team.lead) ? <LeadBadge /> : null}
           <span className="truncate">{current.target.title}</span>
         </div>
       ) : null}

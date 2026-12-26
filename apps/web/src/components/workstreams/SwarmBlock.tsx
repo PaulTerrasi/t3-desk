@@ -15,6 +15,7 @@ import { reasonStyle } from "../sidebar/reasonStyle";
 import { toggleId, useCollapsedSwarms, useExpandedAgents } from "./preferences";
 import { type Team, shellKey } from "./review";
 import { leaveReview, useBeginReview, useReviewSession } from "./reviewSession";
+import { LeadBadge } from "./LeadBadge";
 import { useReview } from "./useReview";
 
 const line =
@@ -112,11 +113,7 @@ export function SwarmBlock({
         onClick={() => open(t)}
         onContextMenu={(e) => menu(e, t)}
       >
-        {isLead ? (
-          <span className="shrink-0 rounded bg-sidebar-foreground/8 px-1.5 py-0.5 text-xs font-semibold text-sidebar-foreground">
-            <T>Lead</T>
-          </span>
-        ) : null}
+        {isLead ? <LeadBadge /> : null}
         {status ? (
           <span
             className={cn(
