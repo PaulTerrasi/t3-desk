@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-import { UsagePage } from "../components/usage/UsagePage";
+import { LocalPage } from "../components/workstreams/LocalPage";
 
 export const Route = createFileRoute("/_chat/usage")({
-  component: UsagePage,
+  component: () => <LocalPage page="tracker" />,
 });
