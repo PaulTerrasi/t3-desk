@@ -7,7 +7,7 @@ import { SidebarInset } from "../ui/sidebar";
 import { Button } from "../ui/button";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { useWorkstreams, useLimitProfile, localPageUrl } from "./preferences";
+import { useWorkstreams, useLimitProfile, localPageUrl, localPageSandbox } from "./preferences";
 
 export function LocalPage({ page }: { page: "home" | "tracker" }) {
   const gt = useGT();
@@ -119,11 +119,11 @@ export function LocalPage({ page }: { page: "home" | "tracker" }) {
       </div>
     ) : (
       <iframe
-        key={version}
+        key={`${url}:${version}`}
         title={title}
         src={url}
         referrerPolicy="no-referrer"
-        sandbox="allow-scripts"
+        sandbox={localPageSandbox(url, window.location.origin)}
         className="block min-h-0 w-full flex-1 border-0"
       />
     );

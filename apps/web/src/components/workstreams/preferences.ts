@@ -50,6 +50,14 @@ export function localPageUrl(value: string) {
   }
 }
 
+// A frame that shares our origin could remove its own sandbox with both permissions.
+export function localPageSandbox(value: string, parentOrigin: string) {
+  const url = localPageUrl(value);
+  return url && new URL(url).origin !== parentOrigin
+    ? "allow-scripts allow-same-origin"
+    : "allow-scripts";
+}
+
 export const useAutomaticReview = () =>
   useLocalStorage("t3code:desk:auto-review:v2", false, Schema.Boolean);
 
