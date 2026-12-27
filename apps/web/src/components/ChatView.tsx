@@ -276,6 +276,9 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
+import { ReviewMessage } from "./workstreams/ReviewMessage";
+import { useReviewSession } from "./workstreams/reviewSession";
+import { ReviewStrip } from "./workstreams/ReviewStrip";
 import { isInSideChatPane, type SideChatParentPanel } from "~/lib/sideChatPane";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
@@ -1323,11 +1326,26 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelState = poppedOut
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const activeRightPanelSurface = rightPanelState.isOpen
     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
       null)
     : null;
+  const review = useReviewSession(({ session }) =>
+    session &&
+    !poppedOut &&
+    activeThreadKey === (embedded ? session.sideKey : scopedThreadKey(session.target))
+      ? session
+      : null,
+  );
+  const reviewingSideChat =
+    !embedded &&
+    !!review?.sideKey &&
+    activeRightPanelSurface?.kind === "thread" &&
+    scopedThreadKey(
+      scopeThreadRef(review.target.environmentId, activeRightPanelSurface.threadId),
+    ) === review.sideKey;
+  const shouldUsePlanSidebarSheet =
+    !reviewingSideChat && prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const diffOpen = activeRightPanelSurface?.kind === "diff";
   const activePreviewMiniPlayer = usePreviewMiniPlayerStore((state) =>
     selectThreadPreviewMiniPlayer(state.byThreadKey, activeThreadRef),
@@ -1372,7 +1390,7 @@ export default function ChatView(props: ChatViewProps) {
   const canMaximizeRightPanel = rightPanelOpen;
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
+    !embedded && canMaximizeRightPanel && (reviewingSideChat || rightPanelState.maximized === true);
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
@@ -3049,6 +3067,9 @@ export default function ChatView(props: ChatViewProps) {
       : {
           title: originLink.title,
           sideChat: originLink.kind === "side-chat",
+          ...(embedded && review?.sideKey
+            ? { reviewMessage: <ReviewMessage request={review.request} /> }
+            : {}),
           ...("environmentLabel" in originLink
             ? { environmentLabel: originLink.environmentLabel }
             : {}),
@@ -4215,19 +4236,37 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const reviewStrip =
+    activeThreadRef && activeThreadShell && !poppedOut ? (
+      <ReviewStrip
+        thread={activeThreadShell}
+        messages={serverProjection?.messages ?? []}
+        runs={serverProjection?.runs ?? []}
+        parent={parentPanel?.hostRef ?? null}
+        focusComposer={focusComposerStable}
+        opening={sideChat.starting}
+        openDraft={
+          sideChat.available && sideChatDisabledReason === null ? sideChat.openDraft : null
+        }
+      />
+    ) : null;
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
+      className={cn(
+        "relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background",
+        reviewingSideChat && "has-[[data-side-review]]:[&_[data-right-panel-tabbar]]:hidden",
+      )}
     >
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
+      {rightPanelControlsAtRoot && !embedded && !reviewingSideChat ? panelLayoutControls : null}
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
           rightPanelMaximized ? "w-0 flex-none" : "flex-1",
+          review?.discussion && !embedded && "has-[[data-opening-review]]:invisible",
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
         data-chat-column
@@ -4265,6 +4304,8 @@ export default function ChatView(props: ChatViewProps) {
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
+              review={reviewStrip}
+              threadGroupId={activeThreadShell?.group?.id}
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
@@ -4291,6 +4332,7 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {embedded ? reviewStrip : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
