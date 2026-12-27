@@ -57,6 +57,7 @@ import {
   pinnedThreadsByGroup,
   threadGroupDestinations,
   threadGroupPinTargets,
+  threadGroups,
 } from "@t3tools/client-runtime/state/thread-groups";
 import {
   filterSearchableThreads,
@@ -768,6 +769,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     delegatedUnderParent,
     workingShelfEnabled,
     sortActiveBySend,
+    splitWorkingGroups: true,
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
     sortSettled,
@@ -805,7 +807,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
                 ? "pinned"
                 : optimisticDrop.section === "settled"
                   ? "settled"
-                  : workingShelfEnabled && !grouped.group && isThreadWorking(projected)
+                  : workingShelfEnabled && isThreadWorking(grouped)
                     ? "working"
                     : "active";
             return {
@@ -1547,6 +1549,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       settledThreads,
       loadedThreads: threads,
     });
+  const workingByGroup = threadGroups(workingThreads);
   const pinnedByGroup = pinnedThreadsByGroup(threads);
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
     threadGroupPinTargets(
@@ -4094,6 +4097,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           thread={thread}
                           variant={rowVariant}
+                          compactGroup={!isMobile}
                           lastInGroup={
                             outline?.collapsed === true || outline?.members.at(-1) === thread
                           }
@@ -4149,6 +4153,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
+                          multipleEnvironments={environmentLabelById.size > 1}
                           environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"
@@ -4217,6 +4222,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           <SidebarThreadGroup
                             key={outline.id}
                             outline={outline}
+                            workingCount={
+                              item.section === "active" || item.section === "pinned"
+                                ? (workingByGroup.get(outline.group.id)?.length ?? 0)
+                                : 0
+                            }
                             tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}
