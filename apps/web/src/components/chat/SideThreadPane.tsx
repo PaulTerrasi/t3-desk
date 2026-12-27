@@ -371,10 +371,10 @@ export default function SideThreadPane(props: {
         if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget)
           setPaneFocused(false);
       }}
-      className="flex h-full min-h-0 flex-col outline-none"
+      className="group/side-pane flex h-full min-h-0 flex-col outline-none"
     >
       {isSideChat ? (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3 group-has-[[data-side-review]]/side-pane:hidden">
           <h2 className="min-w-0 flex-1 truncate text-xs font-medium" dir={textDirection(title)}>
             {title}
           </h2>

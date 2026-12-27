@@ -343,6 +343,7 @@ interface MessagesTimelineProps {
     readonly title: string;
     /** A side chat's inherited rows collapse into this link. */
     readonly sideChat?: boolean;
+    readonly reviewMessage?: ReactNode;
     /** Where it runs, when that is another environment. */
     readonly environmentLabel?: string;
     /** What this thread is to it, when not its subagent or side chat: `Step of`, say. */
@@ -1613,7 +1614,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     />
   );
   const listHeaderLeadingContent =
-    parentThreadLink === null ? (
+    parentThreadLink?.reviewMessage ??
+    (parentThreadLink === null ? (
       topFadeEnabled ? (
         TIMELINE_LIST_FADE_HEADER
       ) : (
@@ -1648,7 +1650,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           />
         </div>
       </div>
-    );
+    ));
   const listHeader = (
     <>
       {parentThreadLink === null ? listHeaderLeadingContent : null}
