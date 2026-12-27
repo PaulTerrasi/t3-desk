@@ -114,8 +114,34 @@ export const IssueCandidatesInput = Schema.Struct({
 });
 export type IssueCandidatesInput = typeof IssueCandidatesInput.Type;
 
+/** A change request the tracker says closes or mentions this issue. */
+export const IssueLinkedPullRequest = Schema.Struct({
+  repository: TrimmedNonEmptyString,
+  number: PositiveInt,
+  title: TrimmedNonEmptyString,
+  url: TrimmedNonEmptyString,
+  state: PullRequestState,
+  isDraft: Schema.Boolean,
+  /** Merging it closes this issue, rather than only citing it. */
+  closesIssue: Schema.Boolean,
+});
+export type IssueLinkedPullRequest = typeof IssueLinkedPullRequest.Type;
+
+/** Tracker identity is distinct from the local T3 project that reads the issue. */
+export const PlanningProject = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+  status: TrimmedNonEmptyString,
+  active: Schema.Boolean,
+});
+export type PlanningProject = typeof PlanningProject.Type;
+
 /** One row of a listing. Carries everything a list needs and nothing a detail needs. */
 export const IssueSummary = Schema.Struct({
+  planningProject: Schema.optional(PlanningProject),
+  milestoneId: Schema.optional(TrimmedNonEmptyString),
+  relatedChanges: Schema.optional(Schema.Array(IssueLinkedPullRequest)),
+  milestone: Schema.optional(TrimmedNonEmptyString),
   tracker: IssueTrackerKind,
   host: TrimmedNonEmptyString,
   scope: TrimmedNonEmptyString,
@@ -207,19 +233,6 @@ export const IssueEvent = Schema.Struct({
   reference: Schema.optional(IssueEventReference),
 });
 export type IssueEvent = typeof IssueEvent.Type;
-
-/** A change request the tracker says closes or mentions this issue. */
-export const IssueLinkedPullRequest = Schema.Struct({
-  repository: TrimmedNonEmptyString,
-  number: PositiveInt,
-  title: TrimmedNonEmptyString,
-  url: TrimmedNonEmptyString,
-  state: PullRequestState,
-  isDraft: Schema.Boolean,
-  /** Merging it closes this issue, rather than only citing it. */
-  closesIssue: Schema.Boolean,
-});
-export type IssueLinkedPullRequest = typeof IssueLinkedPullRequest.Type;
 
 /**
  * What a tracker can do at all, so a surface never offers an action that would fail. The

@@ -131,7 +131,7 @@ export function installCommandPaletteCommands(
               ).terminalOpen
             : false,
           rightPanelOpen: isRightPanelOpen(
-            threadRef ?? readPagePanelRef(router.state.location.pathname),
+            threadRef ?? readPagePanelRef(router.state.location.pathname, router.state.location.search),
           ),
           previewOpen: threadRef
             ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) ===

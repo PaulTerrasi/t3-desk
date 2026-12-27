@@ -1,3 +1,4 @@
+import { ticketSearch } from "~/components/board/BoardFilter";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -297,8 +298,8 @@ export function ReopenClosedViewShortcut() {
             search: pullRequestsSearchForRestore(readPullRequestListPreferences(), selected),
           })
         : linkOptions({
-            to: "/issues",
-            search: issuesSearchForRestore(readIssueListPreferences(), selected),
+            to: "/pull-requests",
+            search: ticketSearch(issuesSearchForRestore(readIssueListPreferences(), selected)),
           });
     } else {
       const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;

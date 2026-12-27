@@ -112,7 +112,7 @@ function createRecentThreadSwitcher(router: AnyRouter, registry: AtomRegistry.At
 
   const routeThreadRef = () => resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
   const readShortcutContext = () =>
-    threadShortcutContext(routeThreadRef() ?? readPagePanelRef(router.state.location.pathname));
+    threadShortcutContext(routeThreadRef() ?? readPagePanelRef(router.state.location.pathname, router.state.location.search));
 
   const navigateTo = (key: string) => {
     const ref = parseScopedThreadKey(key);

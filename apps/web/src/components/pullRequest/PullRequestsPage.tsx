@@ -293,9 +293,10 @@ export function PullRequestsPage() {
     [Key in keyof PullRequestsSearch]?: PullRequestsSearch[Key] | undefined;
   }) =>
     void navigate({
-      search: (previous: PullRequestsSearch): PullRequestsSearch => {
+      search: (previous: PullRequestsSearch) => {
         const next = { ...previous, ...patch };
         return {
+          board: "prs" as const,
           involvement: next.involvement ?? previous.involvement,
           state: next.state ?? previous.state,
           ...(next.sort && next.sort !== "ready" ? { sort: next.sort } : {}),

@@ -4,7 +4,7 @@ import { TERMINAL_PALETTES, terminalOutputSpans } from "@t3tools/shared/terminal
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { T, Var, useGT, useMessages } from "gt-react";
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { InlineButton } from "../ui/button";
@@ -56,19 +56,7 @@ export function CommandOutputPanel(props: {
       ? props.source(input)
       : orchestrationEnvironment.v2.commandOutput({ environmentId: props.environmentId, input }),
   );
-  const [height, setHeight] = useState<number>();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const followRef = useRef(true);
-  const text = data?.output.text ?? "";
-  const { resolvedTheme } = useTheme();
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pins the output scroller's scrollTop to the bottom after each commit while the user follows
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (element && followRef.current) element.scrollTop = element.scrollHeight;
-  });
-
-  if (text.length === 0 && data?.savedOutputPath === undefined) {
+  if (!data || (!data.output.text && data.savedOutputPath === undefined)) {
     if (error) {
       return (
         <div className="text-destructive">
@@ -91,17 +79,77 @@ export function CommandOutputPanel(props: {
       </div>
     );
   }
-  // Parse after all hooks to preserve the text/theme compiler cache.
-  const spans = terminalOutputSpans(text, TERMINAL_PALETTES[resolvedTheme]);
+  return (
+    <CommandOutputViewport
+      key={JSON.stringify([props.environmentId, props.threadId, props.itemId])}
+      data={data}
+      resizable={props.resizable}
+    />
+  );
+}
+
+function CommandOutputViewport(props: {
+  readonly data: CommandOutputView;
+  readonly resizable: "compact" | "full" | undefined;
+}) {
+  const { data } = props;
+  const [height, setHeight] = useState<number>();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const { resolvedTheme } = useTheme();
+  // Identical lines make tail offsets ambiguous. Retain just the displayed frame while reading.
+  const previous = useRef(data.output);
+  const followedSize = useRef<{ width: number; height: number } | null>({ width: 0, height: 0 });
+  const follow = (element: HTMLDivElement) => {
+    element.scrollTop = element.scrollHeight;
+    followedSize.current = { width: element.clientWidth, height: element.clientHeight };
+  };
+  const held = useSyncExternalStore(
+    (notify) => {
+      const element = scrollRef.current;
+      if (!element) return () => {};
+      element.addEventListener("scroll", notify);
+      element.ownerDocument.addEventListener("selectionchange", notify);
+      const stop = observeResize(element, () => {
+        if (followedSize.current) follow(element);
+        notify();
+      });
+      return () => {
+        stop();
+        element.removeEventListener("scroll", notify);
+        element.ownerDocument.removeEventListener("selectionchange", notify);
+      };
+    },
+    () => {
+      const element = scrollRef.current;
+      const size = followedSize.current;
+      if (!element || !element.clientHeight) return size ? null : previous.current;
+      const selection = element.ownerDocument.getSelection();
+      if (selection && !selection.isCollapsed && selection.containsNode(element, true)) {
+        return previous.current;
+      }
+      // Rewrapping can dispatch scroll before ResizeObserver pins the new bottom.
+      if (size && (size.width !== element.clientWidth || size.height !== element.clientHeight)) {
+        return null;
+      }
+      const gap = element.scrollHeight - element.clientHeight - element.scrollTop;
+      return gap > FOLLOW_SLACK_PX ? previous.current : null;
+    },
+  );
+  const output = held ?? data.output;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- remember the committed frame and pin the scroller only while following
+  useLayoutEffect(() => {
+    previous.current = output;
+    const element = scrollRef.current;
+    if (held) followedSize.current = null;
+    else if (element) follow(element);
+  });
+
+  const spans = terminalOutputSpans(output.text, TERMINAL_PALETTES[resolvedTheme]);
   return (
     <>
       <div
         ref={scrollRef}
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          followRef.current =
-            element.scrollHeight - element.scrollTop - element.clientHeight <= FOLLOW_SLACK_PX;
-        }}
         className={cn(
           "overflow-auto text-muted-foreground",
           props.resizable === "compact" ? "max-h-16 whitespace-pre" : "max-h-80",
@@ -109,7 +157,7 @@ export function CommandOutputPanel(props: {
         )}
         style={{ height }}
       >
-        {data?.output.truncated ? (
+        {output.truncated ? (
           <div className="italic">
             <T>Earlier output not shown</T>
           </div>
@@ -126,7 +174,23 @@ export function CommandOutputPanel(props: {
           ),
         )}
       </div>
-      {data?.savedOutputPath !== undefined ? (
+      {held && (held.text !== data.output.text || held.truncated !== data.output.truncated) ? (
+        <div className="pt-1 font-sans text-xs">
+          <InlineButton
+            touchTarget="padded"
+            onClick={() => {
+              const element = scrollRef.current;
+              if (!element) return;
+              const selection = element.ownerDocument.getSelection();
+              if (selection?.containsNode(element, true)) selection.removeAllRanges();
+              follow(element);
+            }}
+          >
+            <T>Show latest output</T>
+          </InlineButton>
+        </div>
+      ) : null}
+      {data.savedOutputPath !== undefined ? (
         <CommandOutputNotice path={data.savedOutputPath} />
       ) : null}
       {props.resizable ? <OutputResizeHandle output={scrollRef} onResize={setHeight} /> : null}

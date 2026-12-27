@@ -140,7 +140,7 @@ function isKeybindingCaptureTarget(event: KeyboardEvent) {
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
   if (!routeThreadRef) {
-    const rightPanelOpen = isRightPanelOpen(readPagePanelRef(router.state.location.pathname));
+    const rightPanelOpen = isRightPanelOpen(readPagePanelRef(router.state.location.pathname, router.state.location.search));
     return { terminalOpen: false, previewOpen: false, rightPanelOpen };
   }
   return {

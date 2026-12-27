@@ -1,20 +1,20 @@
 import {
   NAVIGATION_ENTRY_LABELS,
-  OPTIONAL_NAVIGATION_ENTRIES,
+  OPTIONAL_NAVIGATION_ENTRIES as entries,
 } from "@t3tools/client-runtime/navigation-entries";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { ChartNoAxesColumnIcon, ChevronDownIcon } from "lucide-react";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
-import { IssueGlyph } from "../issue/issuePresentation";
+
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
+const OPTIONAL_NAVIGATION_ENTRIES = entries.filter(entry => entry !== "issues");
 const NAVIGATION_ENTRY_ICONS = {
   pullRequests: PullRequestGlyph.pullRequest,
-  issues: IssueGlyph.issue,
   usage: ChartNoAxesColumnIcon,
 } as const;
 
@@ -37,7 +37,7 @@ export function SidebarNavigationSettings() {
         </T>
       }
       resetAction={
-        hidden.length > 0 ? (
+        hidden.some(entry => entry !== "issues") ? (
           <SettingResetButton
             ariaLabel={gt`Show all navigation entries`}
             onClick={() => setHidden([])}
@@ -64,7 +64,7 @@ export function SidebarNavigationSettings() {
           <MenuPopup align="end">
             {OPTIONAL_NAVIGATION_ENTRIES.map((entry) => {
               const Icon = NAVIGATION_ENTRY_ICONS[entry];
-              const label = m(NAVIGATION_ENTRY_LABELS[entry]);
+              const label = entry === "pullRequests" ? gt`PRs & tickets` : m(NAVIGATION_ENTRY_LABELS[entry]);
               return (
                 <MenuCheckboxItem
                   key={entry}

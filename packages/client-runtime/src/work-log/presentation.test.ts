@@ -317,9 +317,10 @@ describe("summarizeToolGroup steps that did not happen", () => {
   it.each<[string, ReadonlyArray<WorkLogPresentationEntry>]>([
     ["Tried to change 2 files", [edit("a", "failed"), edit("b", "declined"), edit("a", "failed")]],
     ["Changed 1 file", [edit("a", "failed"), edit("b", "failed"), edit("a", "completed")]],
-    ["Changed 3 files", [edit("a", "inProgress"), edit("b", "stopped"), edit("c")]],
+    ["Changed 2 files · 1 stopped", [edit("a", "inProgress"), edit("b", "stopped"), edit("c")]],
     ["Tried to run 1 command", [command("failed", { toolNonExecutionKind: "user-rejected" })]],
     ["Ran 1 command", [command("failed", { exitCode: 1 }), command("declined")]],
+    ["1 tool call stopped", [command("stopped")]],
   ])("says %s", (summary, entries) => {
     expect(summarizeToolGroup(entries).summary).toBe(summary);
   });
@@ -336,6 +337,20 @@ describe("summarizeToolGroup follow-on clauses", () => {
       toolTitle: title,
       toolLifecycleStatus: "completed",
     }) satisfies WorkLogPresentationEntry;
+  it("distinguishes stopped tools in a folded group", () => {
+    const stopped = {
+      ...entry("a", "command_execution", "pnpm test"),
+      toolLifecycleStatus: "stopped" as const,
+    };
+    expect(summarizeToolGroup([stopped])).toEqual({
+      summary: "1 tool call stopped",
+      hasFailure: false,
+    });
+    expect(summarizeToolGroup([entry("b", "command_execution", "ls"), stopped]).summary).toBe(
+      "Ran 1 command · 1 stopped",
+    );
+  });
+
   const german: Record<string, string> = {
     "Ran 1 command": "1 Befehl ausgeführt",
     "Searched code 1 time": "Code 1-mal durchsucht",

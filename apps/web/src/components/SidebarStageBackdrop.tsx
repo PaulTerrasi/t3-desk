@@ -72,145 +72,88 @@ export function StageBackdropButtonArt({ variant }: { variant: SidebarStageBackd
   return variant === "nightly" ? <NightlySkyArt compact /> : <DevBlueprintArt compact />;
 }
 
-const NIGHTLY_STARS: ReadonlyArray<{
-  cx: number;
-  cy: number;
-  r: number;
-  opacity: number;
-}> = [
-  { cx: 14, cy: 10, r: 0.6, opacity: 0.85 },
-  { cx: 38, cy: 22, r: 0.4, opacity: 0.55 },
-  { cx: 58, cy: 8, r: 0.5, opacity: 0.7 },
-  { cx: 84, cy: 16, r: 0.4, opacity: 0.5 },
-  { cx: 104, cy: 7, r: 0.6, opacity: 0.8 },
-  { cx: 126, cy: 20, r: 0.4, opacity: 0.55 },
-  { cx: 148, cy: 11, r: 0.5, opacity: 0.7 },
-  { cx: 170, cy: 24, r: 0.4, opacity: 0.5 },
-  { cx: 192, cy: 9, r: 0.6, opacity: 0.8 },
-  { cx: 214, cy: 18, r: 0.4, opacity: 0.55 },
-  { cx: 236, cy: 8, r: 0.5, opacity: 0.7 },
-  { cx: 258, cy: 20, r: 0.45, opacity: 0.6 },
-  { cx: 278, cy: 11, r: 0.55, opacity: 0.75 },
-  { cx: 26, cy: 34, r: 0.4, opacity: 0.45 },
-  { cx: 118, cy: 34, r: 0.4, opacity: 0.45 },
-  { cx: 202, cy: 32, r: 0.4, opacity: 0.5 },
-  { cx: 268, cy: 34, r: 0.4, opacity: 0.45 },
-];
-
-const NIGHTLY_SPARKLES: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 70, y: 28 },
-  { x: 160, y: 36 },
-  { x: 246, y: 26 },
-];
+const stars = [
+  [16, 15, 1],
+  [25, 25, 0.55],
+  [38, 9, 0.6],
+  [49, 33, 0.7],
+  [54, 11, 0.58],
+  [76, 19, 0.6],
+  [84, 6, 0.88],
+  [96, 10, 0.49],
+  [88, 36, 0.73],
+  [113, 29, 0.68],
+  [124, 6, 0.55],
+  [148, 13, 0.53],
+  [160, 38, 0.74],
+  [173, 22, 0.6],
+  [188, 9, 0.98],
+  [195, 29, 0.48],
+  [202, 21, 0.64],
+  [217, 16, 0.47],
+  [226, 29, 0.62],
+  [239, 7, 0.55],
+  [246, 13, 0.56],
+  [259, 16, 0.91],
+  [269, 26, 0.52],
+  [287, 11, 0.53],
+  [295, 17, 0.93],
+  [299, 10, 0.64],
+  [304, 15, 0.5],
+  [311, 29, 0.73],
+  [322, 21, 0.55],
+  [336, 6, 0.71],
+  [344, 14, 0.52],
+  [365, 25, 0.68],
+  [375, 7, 0.67],
+  [384, 18, 0.55],
+] as const;
 
 function NightlySkyArt({ compact = false }: { compact?: boolean }) {
-  const idPrefix = useId().replaceAll(":", "");
-  const skyId = `${idPrefix}-stage-night-sky`;
-  const glowId = `${idPrefix}-stage-night-glow`;
-  const cloudId = `${idPrefix}-stage-night-cloud`;
-  const softId = `${idPrefix}-stage-night-soft`;
-  const starsId = `${idPrefix}-stage-night-stars`;
-  const glowsId = `${idPrefix}-stage-night-glows`;
-
+  const prefix = useId().replaceAll(":", "");
   return (
     <svg
       data-stage-art="nightly"
-      className="h-full w-full"
+      className="desk-night h-full w-full"
       fill="none"
-      preserveAspectRatio="xMinYMin slice"
-      viewBox={compact ? "96 0 8192 96" : STAGE_BACKDROP_VIEW_BOX}
+      preserveAspectRatio="xMaxYMin slice"
+      viewBox={compact ? "276 0 112 80" : "0 0 388 80"}
       xmlns="http://www.w3.org/2000/svg"
     >
       <defs>
-        <linearGradient
-          id={skyId}
-          x1="24"
-          y1="0"
-          x2="264"
-          y2="96"
-          gradientUnits="userSpaceOnUse"
-          spreadMethod="reflect"
-        >
-          <stop style={{ stopColor: "var(--stage-night-bottom)" }} />
-          <stop offset="0.5" style={{ stopColor: "var(--stage-night-mid)" }} />
-          <stop offset="1" style={{ stopColor: "var(--stage-night-top)" }} />
+        <linearGradient id={prefix + "-sky"} x2="0" y2="1">
+          <stop stopColor="var(--desk-sky)" />
+          <stop offset=".34" stopColor="var(--desk-mid)" />
+          <stop offset=".57" stopColor="var(--desk-haze)" />
+          <stop offset=".72" stopColor="var(--desk-far)" />
         </linearGradient>
-        <radialGradient
-          id={glowId}
-          cx="0"
-          cy="0"
-          r="1"
-          gradientTransform="translate(216 18) rotate(137) scale(120 84)"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop style={{ stopColor: "var(--stage-night-glow-highlight)" }} stopOpacity="0.4" />
-          <stop
-            offset="0.5"
-            style={{ stopColor: "var(--stage-night-glow-secondary)" }}
-            stopOpacity="0.16"
-          />
-          <stop offset="1" style={{ stopColor: "var(--stage-night-bottom)" }} stopOpacity="0" />
+        <radialGradient id={prefix + "-sun"} cx="75%" cy="59%" r="48%">
+          <stop stopColor="var(--desk-glow)" stopOpacity=".55" />
+          <stop offset="1" stopColor="var(--desk-glow)" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={cloudId} x1="0" y1="60" x2="288" y2="96" gradientUnits="userSpaceOnUse">
-          <stop style={{ stopColor: "var(--stage-night-highlight)" }} stopOpacity="0.5" />
-          <stop
-            offset="0.52"
-            style={{ stopColor: "var(--stage-night-secondary)" }}
-            stopOpacity="0.62"
-          />
-          <stop offset="1" style={{ stopColor: "var(--stage-night-tertiary)" }} stopOpacity="0.5" />
-        </linearGradient>
-        <filter id={softId} x="-24" y="-24" width="336" height="144" filterUnits="userSpaceOnUse">
-          <feGaussianBlur stdDeviation="4" />
-        </filter>
-        <pattern id={starsId} width="288" height="96" patternUnits="userSpaceOnUse">
-          <g style={{ fill: "var(--stage-night-line)" }}>
-            {NIGHTLY_STARS.map((star) => (
-              <circle
-                key={`${star.cx}-${star.cy}`}
-                cx={star.cx}
-                cy={star.cy}
-                r={star.r}
-                fillOpacity={star.opacity}
-              />
-            ))}
-          </g>
-          <g
-            style={{ stroke: "var(--stage-night-sparkle)" }}
-            strokeLinecap="round"
-            strokeOpacity="0.7"
-            strokeWidth="0.6"
-          >
-            {NIGHTLY_SPARKLES.map((sparkle) => (
-              <g key={`${sparkle.x}-${sparkle.y}`}>
-                <path d={`M${sparkle.x - 1.5} ${sparkle.y}H${sparkle.x + 1.5}`} />
-                <path d={`M${sparkle.x} ${sparkle.y - 1.5}V${sparkle.y + 1.5}`} />
-              </g>
-            ))}
-          </g>
-        </pattern>
-        <pattern id={glowsId} width="640" height="96" patternUnits="userSpaceOnUse">
-          <rect width="640" height="96" fill={`url(#${glowId})`} />
-        </pattern>
       </defs>
-
-      <rect width="100%" height="96" fill={`url(#${skyId})`} />
-      <rect width="100%" height="96" fill={`url(#${glowsId})`} />
-      <rect width="100%" height="96" fill={`url(#${starsId})`} />
-
-      <g filter={`url(#${softId})`}>
-        <path
-          d="M-12 88C-12 74 0 63 14 63C18 50 30 41 44 41C58 41 70 49 74 62C79 57 86 54 94 54C110 54 123 66 124 82C132 83 138 88 141 96H-12V88Z"
-          fill={`url(#${cloudId})`}
-        />
+      <rect width="388" height="80" fill={`url(#${prefix}-sky)`} />
+      <rect width="388" height="80" fill={`url(#${prefix}-sun)`} />
+      <g fill="var(--desk-star)" opacity=".77">
+        {stars.map(([x, y, r]) => (
+          <circle key={x} cx={x} cy={y} r={r} />
+        ))}
       </g>
-      <g filter={`url(#${softId})`}>
-        <path
-          d="M150 96C151 84 161 75 173 75C176 64 186 57 198 57C210 57 220 64 223 75C231 75 238 80 241 87C250 87 257 91 260 96H150Z"
-          fill={`url(#${cloudId})`}
-          fillOpacity="0.8"
-        />
-      </g>
+      <path
+        d="m0 48 43-5 13 .5 14-4 19 6 24-2 39 3 31-5 11 1 27-6 10-5 10 2 12-4 11 3 12 6 13 2 13 5 31 2 29-5 16-4 10 1v41H0Z"
+        fill="var(--desk-far)"
+      />
+      <path d="M0 50h388v30H0z" fill="var(--desk-ocean)" />
+      <path
+        d="M180 50h208M266 53h42m7 1h37m-91 4h28m42 1h28m-58-3h42m-20 6h-35"
+        stroke="var(--desk-surf)"
+        opacity=".55"
+        strokeWidth=".68"
+      />
+      <path
+        d="M0 47 40 45 55 39 85 35 93 37 107 36 146 47 165 48 177 45 193 45 213 49 240 50 254 53 248 55 184 58 100 64 0 69ZM388 27l-9 3-14 7-7 1-11 8-8 3-4 3-19 3 17 3 55 6Z"
+        fill="var(--desk-reef)"
+      />
     </svg>
   );
 }

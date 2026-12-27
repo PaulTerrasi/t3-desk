@@ -1,3 +1,4 @@
+import { isBoard } from "../components/board/BoardFilter";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useLocation } from "@tanstack/react-router";
@@ -12,10 +13,11 @@ const pullRequestsPanelAtom = Atom.make((get) =>
   get(environmentSummaries.pullRequestsSupportedAtom) ? PULL_REQUESTS_PANEL_REF : null,
 );
 const issuesPanelAtom = Atom.make((get) =>
-  get(environmentSummaries.issuesSupportedAtom) ? ISSUES_PANEL_REF : null,
+  (get(environmentSummaries.issuesSupportedAtom) || get(environmentSummaries.pullRequestsSupportedAtom)) ? ISSUES_PANEL_REF : null,
 );
 
-function pagePanelAtom(pathname: string): Atom.Atom<ScopedThreadRef | null> {
+function pagePanelAtom(pathname: string, search: object = {}): Atom.Atom<ScopedThreadRef | null> {
+  if (isBoard(pathname,search)) return issuesPanelAtom;
   if (pathname === "/pull-requests") return pullRequestsPanelAtom;
   if (pathname === "/issues") return issuesPanelAtom;
   return NO_PANEL_ATOM;
@@ -26,10 +28,10 @@ function pagePanelAtom(pathname: string): Atom.Atom<ScopedThreadRef | null> {
  * the page: it hides the panel then, but the store keeps it open for when one returns.
  */
 export function usePagePanelRef(): ScopedThreadRef | null {
-  return useAtomValue(useLocation({ select: (location) => pagePanelAtom(location.pathname) }));
+  return useAtomValue(useLocation({ select: (location) => pagePanelAtom(location.pathname,location.search) }));
 }
 
 /** `usePagePanelRef` at event time, for handlers that should not re-render on every change. */
-export function readPagePanelRef(pathname: string): ScopedThreadRef | null {
-  return appAtomRegistry.get(pagePanelAtom(pathname));
+export function readPagePanelRef(pathname: string, search: object = {board:"prs"}): ScopedThreadRef | null {
+  return appAtomRegistry.get(pagePanelAtom(pathname,search));
 }

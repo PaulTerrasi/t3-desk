@@ -24,6 +24,36 @@ function setup() {
 }
 
 describe("command palette shortcuts", () => {
+  it("opens the tracker route with Command-U on a Mac", async () => {
+    setup();
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    await using screen = await render(<MountedPalette />, { router: "/" });
+    using commands = new DisposableStack();
+    const bindings = compileResolvedKeybindingsConfig([
+      { key: "mod+u", command: "usage.open", when: "!terminalFocus" },
+    ]);
+    commands.defer(installCommandPaletteCommands(screen.router!, { keybindings: () => bindings }));
+    const navigate = vi.spyOn(screen.router!, "navigate");
+    const sendKey = (extra: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "u",
+        code: "KeyU",
+        metaKey: true,
+        ...extra,
+      });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(sendKey({ isComposing: true })).toBe(false);
+    expect(sendKey({ repeat: true })).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(sendKey()).toBe(true);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/usage" });
+    await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/usage"));
+  });
+
   it("open the palette while it is mounted, keep it open on repeat, and it closes when it unmounts", async () => {
     setup();
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");

@@ -8,7 +8,8 @@ import { memo, type MouseEvent } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { useNavigate } from "@tanstack/react-router";
+import { boardSearch } from "../board/BoardFilter";
 import { useThreadIssueLinks } from "~/state/entities";
 import { useLinkedIssueDetail } from "~/state/issues";
 import { environmentPresentations } from "~/state/presentation";
@@ -49,6 +50,7 @@ function LinkedIssueRow({
   const gt = useGT();
   const locale = useLocale();
   const formattingLocale = useFormattingLocale();
+  const navigate = useNavigate();
   const offersIssues = useAtomValue(
     environmentPresentations.serverConfigsAtom,
     (configs) => configs.get(threadRef.environmentId)?.environment.capabilities.issues === true,
@@ -70,7 +72,8 @@ function LinkedIssueRow({
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (!offersIssues) return;
       event.preventDefault();
-      useRightPanelStore.getState().openIssue(threadRef, link);
+      void navigate({to:"/pull-requests",search:{...boardSearch,selectedProjectId:link.projectId,
+        selectedEnvironmentId:threadRef.environmentId,selectedHost:link.host,tracker:link.tracker,scope:link.scope,key:link.key}});
       onOpen?.();
     },
   };

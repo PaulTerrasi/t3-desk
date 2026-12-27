@@ -9,10 +9,11 @@ import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
-import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
+import { FolderIcon, FolderPlusIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
+import { WorkstreamPicker } from "../workstreams/WorkstreamPicker";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
@@ -70,12 +71,14 @@ function identityKey(value: string) {
 }
 
 interface DraftHeroHeadlineProps {
+  readonly compact?: boolean;
   readonly draftId: DraftId | null;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectTitle: string | null;
 }
 
 export function DraftHeroHeadline({
+  compact = false,
   draftId,
   activeProjectRef,
   activeProjectTitle,
@@ -88,9 +91,6 @@ export function DraftHeroHeadline({
   // A boolean, so typing in a draft does not re-render the hero.
   const isTriageDraftPrompt = useComposerDraftStore((store) =>
     draftId ? isTriagePrompt(store.getComposerDraft(draftId)?.prompt ?? "") : false,
-  );
-  const groupName = useComposerDraftStore((store) =>
-    draftId ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
   );
   // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
   const sendsToGroup =
@@ -247,6 +247,22 @@ export function DraftHeroHeadline({
     );
   }
 
+  if (compact) {
+    return (
+      <div
+        className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-0.5 pb-2 text-sm text-secondary-label"
+        data-desk-pickers=""
+      >
+        {draftId && sendsToGroup && activeProjectRef && <WorkstreamPicker draftId={draftId} />}
+        <div className="flex min-w-0 max-w-full items-center gap-1.5">
+          <FolderIcon className="size-4 shrink-0" />
+          {projectSelector}
+        </div>
+        {orStartWithoutProject}
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
       {hasResolvedProject && !isScratchDraft ? (
@@ -271,11 +287,13 @@ export function DraftHeroHeadline({
           {isScratchDraft ? projectSelector : orStartWithoutProject}
         </p>
       )}
-      {groupName === null || !sendsToGroup ? null : (
-        <p className="mt-2 flex max-w-full items-center justify-center gap-1.5 text-muted-foreground text-sm">
-          <ListTreeIcon aria-hidden className="size-4 shrink-0" />
-          <span className="min-w-0 truncate">{gt`In group ${{ name: groupName }}`}</span>
-        </p>
+      {draftId && sendsToGroup && activeProjectRef && (
+        <div className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
+          <span className="text-secondary-label">
+            <T>Workstream</T>
+          </span>
+          <WorkstreamPicker draftId={draftId} />
+        </div>
       )}
     </div>
   );

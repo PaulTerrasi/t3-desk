@@ -1080,7 +1080,23 @@ export function summarizeToolGroup(
       hasFailure: false,
     };
   }
-  entries = summarizedSteps(toolEntries);
+  const steps = summarizedSteps(toolEntries);
+  entries = steps.filter((entry) => entry.toolLifecycleStatus !== "stopped");
+  const stopped = steps.length - entries.length;
+  if (entries.length === 0) {
+    return {
+      summary: resolve(
+        msg`${plural(
+          { count: stopped },
+          {
+            one: part`${{ count: stopped }} tool call stopped`,
+            other: part`${{ count: stopped }} tool calls stopped`,
+          },
+        )}`,
+      ),
+      hasFailure: false,
+    };
+  }
   const groups = new Map<
     ToolGroupAction | T3McpToolSummaryAction,
     {
@@ -1171,7 +1187,10 @@ export function summarizeToolGroup(
       : label.charAt(0).toLowerCase() + label.slice(1),
   );
   const summary = joinClauses(sentenceLabels, resolve, locale);
-  return { summary, hasFailure: summaries.some((group) => group.failedCount > 0) };
+  return {
+    summary: stopped > 0 ? resolve(msg`${{ summary }} · ${{ count: stopped }} stopped`) : summary,
+    hasFailure: summaries.some((group) => group.failedCount > 0),
+  };
 }
 
 export function toolGroupSummaryKind(

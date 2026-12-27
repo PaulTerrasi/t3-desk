@@ -51,12 +51,14 @@ import * as DateTime from "effect/DateTime";
 import {
   ChevronRightIcon,
   CircleAlertIcon,
+  CircleStopIcon,
   ExternalLinkIcon,
   XIcon,
   RotateCcwIcon,
 } from "lucide-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { Button, InlineButton } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
@@ -461,6 +463,21 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const thoughtPreview =
     isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
   const item = workEntry.projectedItem?.item;
+  const taskCount =
+    item?.type === "notification" && item.source.kind === "delegated_task"
+      ? item.source.taskIds.length
+      : 0;
+  const foldTasks = taskCount > 3 && !ctx.findActive && item?.type === "notification";
+  const taskSummary =
+    foldTasks && !expanded
+      ? item.outcome === "failed"
+        ? gt`${{ count: taskCount }} delegated tasks with failures`
+        : item.outcome === "cancelled"
+          ? gt`${{ count: taskCount }} delegated tasks, some stopped`
+          : item.outcome === "completed"
+            ? gt`${{ count: taskCount }} delegated tasks finished`
+            : gt`${{ count: taskCount }} delegated tasks`
+      : null;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.
   const opensFileName = expanded && item?.type === "file_change";
@@ -476,11 +493,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const labelUncut = expanded && (labelOnly || (opensFileName && labelCutOff));
   // Only a notice's summary names its threads; a question can repeat a thread's title by chance.
   const threadNames =
-    item?.type === "notification"
-      ? splitThreadNames(previewText, relatedThreads)
-      : { parts: [previewText], unnamed: relatedThreads };
+    taskSummary !== null
+      ? { parts: [taskSummary], unnamed: [] }
+      : item?.type === "notification"
+        ? splitThreadNames(previewText, relatedThreads)
+        : { parts: [previewText], unnamed: relatedThreads };
   // Every name in the label is a link, so none may be cut off.
-  const wrapLabel = labelUncut || threadNames.parts.length > 1;
+  const wrapLabel = labelUncut || (foldTasks && expanded) || threadNames.parts.length > 1;
   const selectableLabel = labelUncut || opensFileName;
   const commandNotice =
     !wrapLabel && item?.type === "notification" && item.summary === previewText
@@ -592,6 +611,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const showWarningIndicator = workEntry.sourceActivityKind === "runtime.warning";
   const showFailedIndicator =
     !showWarningIndicator && workEntryDisplayIndicatesToolFailure(workEntry);
+  const showStoppedIndicator =
+    workEntry.toolLifecycleStatus === "stopped" &&
+    !showFailedIndicator &&
+    !showWarningIndicator &&
+    workLogEntryIsToolLike(workEntry);
   const showDestructiveRowStyle =
     !showWarningIndicator &&
     showFailedIndicator &&
@@ -677,17 +701,20 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     item !== undefined &&
     (turnItemNeedsDetailFetch(item) ||
       (fileRead && item.type === "dynamic_tool" && item.output != null));
-  const canExpandProjectedItem = labelOnly
-    ? expanded || labelCutOff
-    : plainOutput !== undefined
-      ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || showsPlainToolOutput)
-      : item === undefined
-        ? canExpand
-        : isReasoning
-          ? Boolean(
-              workEntry.detail?.trim() || (item.type === "reasoning" && item.textOmitted === true),
-            )
-          : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item));
+  const canExpandProjectedItem =
+    foldTasks ||
+    (labelOnly
+      ? expanded || labelCutOff
+      : plainOutput !== undefined
+        ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || showsPlainToolOutput)
+        : item === undefined
+          ? canExpand
+          : isReasoning
+            ? Boolean(
+                workEntry.detail?.trim() ||
+                (item.type === "reasoning" && item.textOmitted === true),
+              )
+            : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item)));
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
     showWarningIndicator
@@ -708,12 +735,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         ? "text-secondary-label"
         : "text-foreground/80";
   const threadLabel = isReasoning ? null : threadReadLabel(previewText, workEntry, threadTarget, m);
-  const accessiblePreview = [threadLabel?.text ?? previewText, answerPreview]
+  const accessiblePreview = [taskSummary ?? threadLabel?.text ?? previewText, answerPreview]
     .filter(Boolean)
     .join(": ");
   const accessibleDisplayText = showFailedIndicator
     ? gt`${{ label: accessiblePreview }}, tool call failed`
-    : accessiblePreview;
+    : showStoppedIndicator
+      ? gt`${{ label: accessiblePreview }}, tool call stopped`
+      : accessiblePreview;
   const threadLink = (reference: OrchestrationV2ThreadReference) => (
     <ThreadNameLink
       key={`${reference.environmentId ?? ""}:${reference.threadId}`}
@@ -896,6 +925,18 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           !showDestructiveRowStyle &&
           !toolIconAcceptsTint(entryToolIcon) ? (
             <XIcon aria-hidden className={cn("size-3 shrink-0", failedToolIconClassName)} />
+          ) : null}
+          {showStoppedIndicator ? (
+            <SharedTooltipTrigger
+              render={<span className="shrink-0" />}
+              label={gt`Tool call stopped`}
+            >
+              <CircleStopIcon
+                role="img"
+                aria-label={gt`Tool call stopped`}
+                className="size-3 text-icon-muted"
+              />
+            </SharedTooltipTrigger>
           ) : null}
           {canExpandProjectedItem ? (
             <span

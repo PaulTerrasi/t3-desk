@@ -1,3 +1,5 @@
+import { BoardFilter, ticketSearch } from "../board/BoardFilter";
+import { WorkBoard } from "../board/WorkBoard";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import {
   applyIssueContinuations,
@@ -218,8 +220,10 @@ function hostOptionsFor(
 export function IssuesPage() {
   const gt = useGT();
   const resolve = useMessages();
-  const navigate = useNavigate({ from: "/issues" });
-  const search = useSearch({ from: "/_chat/issues" });
+  const navigate = useNavigate({ from: "/pull-requests" });
+  const route = useSearch({ from: "/_chat/pull-requests" });
+  const mixed = route.board === "all";
+  const search: IssuesSearch = {...route, who: route.who ?? "all", status:route.status ?? "open"};
   const { environments } = useEnvironments();
   const projects = useProjects();
   const issuesSupported = useIssuesSupported();
@@ -265,7 +269,7 @@ export function IssuesPage() {
     connections.filter((connection) => targetIds.has(connection.environmentId)),
   );
   const targets = eligibleTargets.filter((target) => !leftOut.has(target.environmentId));
-  const read = useIssueList(targets);
+  const read = useIssueList(mixed ? [] : targets);
   // A saved list settles while its machine connects. It counts as loading then, as without one, but
   // not once connecting has failed before the first answer: a machine that is down holds up no other.
   const list = {
@@ -422,8 +426,8 @@ export function IssuesPage() {
       ...(merged.scope ? { scope: merged.scope } : {}),
       ...(merged.key ? { key: merged.key } : {}),
     };
-    writeIssueListPreferences(issueListPreferences(next));
-    void navigate({ search: next, ...options });
+    if (!mixed) writeIssueListPreferences(issueListPreferences(next));
+    void navigate({ search: {...ticketSearch(next), board:mixed?"all":"tickets"}, ...options });
   };
   // Typing must not add a history entry per character.
   const updateQuery = (q: string) => updateSearch({ q: q || undefined }, { replace: true });
@@ -437,7 +441,7 @@ export function IssuesPage() {
   } as const;
 
   // One shared panel for the page, with a fixed sentinel ref, as the pull-request page does.
-  const rightPanelRef = capableEnvironments.length === 0 ? null : ISSUES_PANEL_REF;
+  const rightPanelRef = !mixed && capableEnvironments.length === 0 ? null : ISSUES_PANEL_REF;
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, rightPanelRef),
   );
@@ -776,7 +780,7 @@ export function IssuesPage() {
 
   return (
     <SidebarInset
-      {...workspaceAreaProps("issues", 1)}
+      {...workspaceAreaProps("pull-requests", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="relative flex min-h-0 flex-1">
@@ -786,10 +790,10 @@ export function IssuesPage() {
             reserveNativeControls={!rightPanelState.isOpen}
             className="relative bg-background"
           >
-            <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
+            <WorkspaceBreadcrumb ariaLabel={gt`PRs & tickets breadcrumb`}>
               <WorkspaceBreadcrumbItem current>
                 <h1 className="truncate">
-                  <T context="page title, list of issues">Issues</T>
+                  <T>PRs &amp; tickets</T>
                 </h1>
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
@@ -811,7 +815,7 @@ export function IssuesPage() {
                 rightPanelAvailable={panelSurface !== null}
                 rightPanelOpen={rightPanelState.isOpen}
                 rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
-                rightPanelUnavailableLabel={gt`Select an issue first`}
+                rightPanelUnavailableLabel={gt`Select an item first`}
                 onToggleTerminal={() => undefined}
                 onToggleRightPanel={toggleRightPanel}
               />
@@ -820,6 +824,11 @@ export function IssuesPage() {
 
           <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+              <BoardFilter value={mixed ? "all":"tickets"} />
+              {mixed ? <WorkBoard onTicket={selectEntry} onPR={reference=>{
+                useRightPanelStore.getState().openPullRequest(ISSUES_PANEL_REF, reference);
+                if(search.key) updateSearch(clearedSelection);
+              }} /> : <>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
                   <PullRequestSearchInput
@@ -896,7 +905,7 @@ export function IssuesPage() {
                   <RefreshIcon size="md" refreshing={list.isPending} />
                 </Button>
               </div>
-              {listBody}
+              {listBody}</>}
             </WorkspacePageContainer>
           </div>
         </div>

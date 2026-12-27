@@ -350,6 +350,74 @@ it("opens Edit on the first destination prompt and only offers a conversation re
 });
 
 describe("MessagesTimeline work rows", () => {
+  it("keeps a burst of task results compact and every thread reachable", async () => {
+    setup();
+    const onOpenThread = vi.fn();
+    const threads = Array.from({ length: 30 }, (_, i) => ({
+      threadId: ThreadId.make(`task-${i}`),
+      title: `Compare delivery method ${i} with the previous release on the small display`,
+    }));
+    const summary = `1 delegated task failed (${threads[0]!.title}) and 29 finished (${threads
+      .slice(1)
+      .map((t) => t.title)
+      .join(", ")})`;
+    await using screen = await renderTimeline(
+      [
+        work("notice", {
+          label: summary,
+          tone: "info",
+          itemType: "notification",
+          projectedItem: v2Item("notification", {
+            id: "notice",
+            source: {
+              kind: "delegated_task",
+              taskIds: threads.map((t) => NodeId.make(t.threadId)),
+            },
+            outcome: "failed",
+            threads,
+            summary,
+          }),
+        }),
+      ],
+      { onOpenThread },
+    );
+    screen.container.style.width = "390px";
+    const row = screen.button(/^30 delegated tasks/);
+    expect(row.textContent).toContain("failures");
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.text()).not.toContain(threads[29]!.title);
+    await click(row);
+    await click(screen.button(`Open thread ${threads[29]!.title}`));
+    expect(onOpenThread).toHaveBeenCalledWith(threads[29]!.threadId, ENVIRONMENT_ID);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    await click(row);
+    expect(screen.text()).not.toContain(threads[29]!.title);
+  });
+
+  it.each([
+    ["command_execution", "interrupted", { input: "pnpm test", output: "" }],
+    ["dynamic_tool", "interrupted", { toolName: "tracker.list", input: {}, output: null }],
+    ["web_search", "interrupted", { query: "release notes" }],
+  ] as const)("marks a stopped %s without reporting failure", async (kind, status, fields) => {
+    setup();
+    await using screen = await renderTimeline(
+      deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [
+          v2Item(kind, {
+            ...fields,
+            id: "early-stop",
+            runId: null,
+            status,
+            updatedAt: DateTime.makeUnsafe(CREATED_AT),
+          }),
+        ],
+        optimisticMessages: [],
+      }),
+    );
+    expect(screen.container.querySelector('[aria-label="Tool call stopped"]')).not.toBeNull();
+    expect(screen.container.querySelector('[aria-label="Tool call failed"]')).toBeNull();
+  });
+
   it("stays at the end when a shorter question reveals an unmeasured earlier reply", async () => {
     setup();
     const props = baseProps();

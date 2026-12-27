@@ -303,9 +303,8 @@ import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-gro
 import { projectHasReadyProvider } from "@t3tools/client-runtime/state/new-thread-project";
 import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
-import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
-import { IssueGlyph } from "~/components/issue/issuePresentation";
+import { boardSearch, isBoard } from "~/components/board/BoardFilter";
+
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -534,13 +533,14 @@ function OpenCommandPaletteDialog(props: {
   const issuesPanelEnvironmentId =
     environments.find((environment) => environment.serverConfig?.environment.capabilities.issues)
       ?.environmentId ?? null;
+  const boardPanel = useLocation({select: l => isBoard(l.pathname,l.search)});
   const referencePanelRef =
-    pathname === "/pull-requests"
+    pathname === "/pull-requests" && !boardPanel
       ? environments.some((environment) => environment.serverConfig !== null)
         ? PULL_REQUESTS_PANEL_REF
         : null
-      : pathname === "/issues"
-        ? issuesPanelEnvironmentId !== null
+      : boardPanel
+        ? environments.some(e => e.serverConfig !== null)
           ? ISSUES_PANEL_REF
           : null
         : activeThread
@@ -567,11 +567,11 @@ function OpenCommandPaletteDialog(props: {
   );
   const activeThreadReferenceCopyTarget = useActiveCopyReferenceTarget({
     panelRef: referencePanelRef,
-    fallbackEnvironmentId: pathname === "/issues" ? issuesPanelEnvironmentId : null,
+    fallbackEnvironmentId: boardPanel ? issuesPanelEnvironmentId : null,
     workspaceRoot:
       activeCopyThreadOrDraft?.worktreePath ?? activeCopyProject?.workspaceRoot ?? null,
     thread:
-      pathname === "/pull-requests" || pathname === "/issues" || !activeThread
+      pathname === "/pull-requests" || boardPanel || !activeThread
         ? null
         : {
             threadRef: scopeThreadRef(activeThread.environmentId, activeThread.id),
@@ -1983,29 +1983,12 @@ function OpenCommandPaletteDialog(props: {
         ),
         "review",
         "merge",
-        "branch",
+        "branch", "tickets", "issues", "issue", "bugs", "tracker", "triage",
       ],
-      title: gt`Open pull requests`,
+      title: gt`Open PRs & tickets`,
       icon: <PullRequestGlyph.pullRequest className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await navigate({ to: "/pull-requests", search: readPullRequestListPreferences() });
-      },
-    });
-  }
-
-  if (
-    environments.some(
-      (environment) => environment.serverConfig?.environment.capabilities.issues === true,
-    )
-  ) {
-    actionItems.push({
-      kind: "action",
-      value: "action:issues",
-      searchTerms: ["issues", "issue", "bugs", "tracker", "github", "triage"],
-      title: gt`Open issues`,
-      icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/issues", search: readIssueListPreferences() });
+        await navigate({ to: "/pull-requests", search: boardSearch });
       },
     });
   }

@@ -6,6 +6,7 @@ import { render } from "../../../test/render";
 import {
   startMainAppLocationTracking,
   useCloseAppModal,
+  usePreviousUtilityPage,
   useNavigateToMainApp,
 } from "./mainAppLocation";
 
@@ -13,9 +14,13 @@ const THREAD_PATH = "/environment-one/thread-one";
 
 function ReturnControls() {
   const closeAppModal = useCloseAppModal();
+  const previous = usePreviousUtilityPage();
   const navigateToMainApp = useNavigateToMainApp();
   return (
     <>
+      <button type="button" onClick={previous}>
+        Previous page
+      </button>
       <button type="button" onClick={() => void closeAppModal()}>
         Close modal
       </button>
@@ -35,28 +40,39 @@ async function settled(router: AnyRouter, navigation: Promise<void>) {
 }
 
 describe("main app return location", () => {
-  it("closes Usage without leaving the current document when the app started with history", async () => {
-    await using screen = await render(<ReturnControls />, { router: "/" });
-    const router = screen.router!;
-    await settled(router, router.navigate({ href: THREAD_PATH }));
-    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
-    using go = vi.spyOn(router.history, "go");
+  it.each(["/usage", "/home"])(
+    "returns from %s without leaving the document when the app started with history",
+    async (path) => {
+      await using screen = await render(<ReturnControls />, { router: "/" });
+      const router = screen.router!;
+      await settled(router, router.navigate({ href: THREAD_PATH }));
+      using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+      using go = vi.spyOn(router.history, "go");
 
-    await settled(router, router.navigate({ href: "/usage" }));
-    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
-    // Only the thread's own entry, never the entry before this document.
-    expect(go.mock.calls).toEqual([[-1]]);
-  });
+      await settled(router, router.navigate({ href: path }));
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: path.startsWith("/usage") ? "Close modal" : "Previous page",
+        }),
+      );
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
+      // Only the thread's own entry, never the entry before this document.
+      expect(go.mock.calls).toEqual([[-1]]);
+    },
+  );
 
   // Client navigation drops the trailing slash; only a page load keeps it in the pathname.
-  it("closes Usage loaded at its trailing-slash URL", async () => {
-    await using screen = await render(<ReturnControls />, { router: "/usage/" });
+  it.each(["/usage/", "/home/"])("returns from a directly loaded %s URL", async (path) => {
+    await using screen = await render(<ReturnControls />, { router: path });
     const router = screen.router!;
     using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
 
-    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
-    await vi.waitFor(() => expect(router.state.location.pathname).not.toMatch(/^\/usage\/?$/));
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: path.startsWith("/usage") ? "Close modal" : "Previous page",
+      }),
+    );
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 
   it("does not return Back to a utility page loaded at its trailing-slash URL", async () => {

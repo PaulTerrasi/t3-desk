@@ -246,7 +246,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
               ).terminalOpen
             : false,
           rightPanelOpen: isRightPanelOpen(
-            threadRef ?? readPagePanelRef(router.state.location.pathname),
+            threadRef ?? readPagePanelRef(router.state.location.pathname, router.state.location.search),
           ),
           previewOpen: readPreviewOpen(),
           draftThreadRoute: readRouteTarget()?.kind === "draft",
