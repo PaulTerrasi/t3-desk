@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { T } from "gt-react";
-import { useWorkstreams } from "./preferences";
+import { useSwarms } from "./registration";
 
 export function LeadBadge() {
   return (
@@ -21,7 +21,7 @@ export function ThreadLeadBadge({
   threadRef: ScopedThreadRef;
   groupId: string;
 }) {
-  const [prefs] = useWorkstreams();
+  const swarms = useSwarms();
   const key = scopedThreadKey(threadRef);
-  return prefs.swarms.some((s) => s.groupId === groupId && s.lead === key) ? <LeadBadge /> : null;
+  return swarms.some((s) => s.groupId === groupId && s.lead === key) ? <LeadBadge /> : null;
 }
